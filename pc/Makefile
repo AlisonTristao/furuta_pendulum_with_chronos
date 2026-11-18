@@ -8,11 +8,23 @@ ifeq ($(OS),Windows_NT)
 LDLIBS += -lwinmm
 endif
 
-COMUM  = $(addprefix ../comum/,estimador.c qlpv_mpc.c modelo.c chronos.c config.c controlador.c planta.c)
+COMUM  = $(addprefix ../comum/,estimador.c qlpv_mpc.c modelo.c chronos.c config.c controlador.c planta.c mpc_acados.c)
 NUCLEO = $(COMUM) periodo.c
 HDRS   = *.h ../comum/*.h
 
+# NMPC no acados (mpc.solver = acados): código gerado por ../comum/acados/gera.py + bibliotecas do submódulo
+# (firmware/extern/acados, compilado com BLASFEO/HPIPM GENERIC: ver README)
+ACADOS  = ../firmware/extern/acados
+GERADO  = ../comum/acados/gerado
+AC_INC  = -DUSA_ACADOS -I$(ACADOS) -I$(ACADOS)/include -I$(ACADOS)/include/blasfeo/include \
+          -I$(ACADOS)/include/hpipm/include -I$(GERADO) -I$(GERADO)/furuta_model
+AC_SRC  = $(wildcard $(GERADO)/*.c $(GERADO)/furuta_model/*.c)
+AC_LIB  = $(ACADOS)/lib/acados.lib $(ACADOS)/lib/hpipm.lib $(ACADOS)/lib/blasfeo.lib
+
 all: sim.exe sim_f.exe
+
+sim_acados.exe: sim.c $(NUCLEO) $(AC_SRC) $(HDRS)
+	$(CC) $(CFLAGS) $(AC_INC) -o $@ sim.c $(NUCLEO) $(AC_SRC) $(AC_LIB) $(LDLIBS)
 
 sim.exe: sim.c $(NUCLEO) $(HDRS)
 	$(CC) $(CFLAGS) -o $@ sim.c $(NUCLEO) $(LDLIBS)

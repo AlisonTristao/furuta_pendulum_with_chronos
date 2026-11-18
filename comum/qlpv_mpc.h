@@ -27,10 +27,15 @@ typedef struct {
     int rho_avg;                       /* 1: ρ médio no estágio (trapézio, eq. 13) */
     int terminal_dlqr;                 /* 1: custo terminal DLQR no topo */
     real Ru_lqr;
-    int l_max;
+    int l_max;                         /* CHRONOS: QPs do laço dos ρ; acados: iterações SQP */
     real eps_rho;
     chronos_opcoes op;
+    int solver;                        /* MPC_CHRONOS (qLPV) ou MPC_ACADOS (não linear completo, mpc_acados.h) */
+    real acados_tol;                   /* acados: tolerância do KKT do SQP */
+    real acados_lm;                    /* acados: regularização de Levenberg-Marquardt da Hessiana */
 } mpc_config;
+
+enum { MPC_CHRONOS = 0, MPC_ACADOS = 1 };
 
 /* Configuração do artigo (seção V). */
 mpc_config mpc_config_artigo(void);

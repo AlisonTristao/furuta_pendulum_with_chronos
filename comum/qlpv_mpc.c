@@ -1,6 +1,8 @@
 #include "qlpv_mpc.h"
 
+#include "mpc_acados.h"
 #include "real.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -10,6 +12,7 @@ struct mpc {
     int N, primeiro;
     real u_prev;
     chronos *ch;
+    mpc_acados *ac;       /* mpc.solver = acados: o NLP vai para o acados (o resto do laço dos ρ não roda) */
     real *U, *S;          /* predição: U (N), S (4×N) */
     real *P, *Pn;         /* trajetória dos ρ: 8×N (coluna j = estágio j) */
     real *A, *B, *ref;    /* 4×4×N, 4×N, 4×N */
@@ -37,6 +40,9 @@ mpc_config mpc_config_artigo(void)
     c.l_max = 5;
     c.eps_rho = 1e-3;
     c.op = chronos_opcoes_padrao();
+    c.solver = MPC_CHRONOS;
+    c.acados_tol = (real)1e-6;
+    c.acados_lm = 1;
     return c;
 }
 
@@ -183,24 +189,29 @@ mpc *mpc_cria(const mpc_config *cfg, const modelo *m, const double x0d[4], doubl
         dlqr(A0d, B0d, Qd, cfg->Ru_lqr, Pd);
         for (int i = 0; i < 16; i++) c->Pterm[i] = (real)Pd[i];
     }
-    chronos_restricoes rs = {1, 1, 1};
-    c->ch = chronos_cria(4, 1, N, cfg->op, rs, Qe, &cfg->Rdu, cfg->terminal_dlqr ? c->Pterm : NULL, smin, smax, qv,
-                         qv, &cfg->u_min, &cfg->u_max, &cfg->du_min, &cfg->du_max);
-    if (!c->ch) {                                 /* CHRONOS_FIXO compilado para outros tamanhos */
-        mpc_libera(c);
-        return NULL;
-    }
-
+    real *w = NULL;
     if (cfg->peso_exp != 0 || c->h) {             /* exponencial: longe da referência no começo, perto no fim */
-        real *w = (real *)malloc(4 * N * sizeof(real));
+        w = (real *)malloc(4 * N * sizeof(real));
         for (int k = 0; k < N; k++) {
             real fr = c->h ? c->T[k] / T_tot : (k + (real)1) / N;   /* fração do horizonte no fim do estágio */
             real esc = c->h ? c->h[k] / Ts : 1;   /* passo variável: peso ∝ duração (custo = integral no tempo) */
             for (int i = 0; i < 4; i++)
                 w[4 * k + i] = esc * (cfg->peso_exp_estados[i] && cfg->peso_exp != 0 ? exp(cfg->peso_exp * (fr - 1)) : 1);
         }
-        chronos_peso_estagio(c->ch, w);
-        free(w);
+    }
+    if (cfg->solver == MPC_ACADOS) {              /* mesmos pesos, limites e terminal, no acados (mpc_acados.h) */
+        c->ac = mpc_acados_cria(cfg, m, c->h, w, cfg->terminal_dlqr ? c->Pterm : NULL);
+        if (!c->ac) fprintf(stderr, "mpc: acados indisponível (compilado sem USA_ACADOS ou com outro N)\n");
+    } else {
+        chronos_restricoes rs = {1, 1, 1};
+        c->ch = chronos_cria(4, 1, N, cfg->op, rs, Qe, &cfg->Rdu, cfg->terminal_dlqr ? c->Pterm : NULL, smin, smax,
+                             qv, qv, &cfg->u_min, &cfg->u_max, &cfg->du_min, &cfg->du_max);
+        if (c->ch && w) chronos_peso_estagio(c->ch, w);
+    }
+    free(w);
+    if (!c->ch && !c->ac) {                       /* CHRONOS_FIXO compilado para outros tamanhos */
+        mpc_libera(c);
+        return NULL;
     }
 
     /* iterado inicial (build_chronos_mpc): u = u_prev saturado, modelo congelado em x0 */
@@ -209,9 +220,21 @@ mpc *mpc_cria(const mpc_config *cfg, const modelo *m, const double x0d[4], doubl
     for (int k = 0; k < N; k++) c->U[k] = u0;
     for (int j = 0; j < N; j++) modelo_rho(m, x0, c->P + 8 * j);
     dinamica(c, c->P);
-    chronos_dinamica(c->ch, c->A, c->B);
-    chronos_inicializa(c->ch, x0, &u_prev);
+    if (c->ch) {
+        chronos_dinamica(c->ch, c->A, c->B);
+        chronos_inicializa(c->ch, x0, &u_prev);
+    }
     rollout(c, x0, c->U, c->S);
+    if (c->ac) {   /* acados: rollout não linear. O do qLPV congelado perto do topo explode (θ2 ~ 70 rad em 0,8 s): o
+                    * QP linear do CHRONOS não liga, mas o SQP parte de um resíduo de dinâmica de ~500 e não converge */
+        modelo mk = *m;
+        double xk[4] = {x0d[0], x0d[1], x0d[2], x0d[3]};
+        for (int k = 0; k < N; k++) {
+            mk.Ts = c->h ? (double)c->h[k] : m->Ts;
+            modelo_passo(&mk, xk, (double)u0, 4);
+            for (int i = 0; i < 4; i++) c->S[4 * k + i] = (real)xk[i];
+        }
+    }
     c->u_prev = u_prev;
     c->primeiro = 1;
     return c;
@@ -220,7 +243,8 @@ mpc *mpc_cria(const mpc_config *cfg, const modelo *m, const double x0d[4], doubl
 void mpc_libera(mpc *c)
 {
     if (!c) return;
-    chronos_libera(c->ch);
+    if (c->ch) chronos_libera(c->ch);
+    mpc_acados_libera(c->ac);
     free(c->U), free(c->S), free(c->P), free(c->Pn), free(c->A), free(c->B), free(c->ref);
     free(c->h), free(c->T);
     free(c);
@@ -238,7 +262,9 @@ double mpc_passo(mpc *c, const double xd[4], const double refd[4], mpc_info *inf
         } else if (!c->primeiro) {                     /* passo variável: a predição anterior Ts à frente no tempo */
             desloca_variavel(c, (real)c->m.Ts);
         }
-        if (c->primeiro)
+        if (c->ac)
+            ;                                          /* acados: só o warm start (sem ρ) */
+        else if (c->primeiro)
             for (int j = 0; j < N; j++) modelo_rho(&c->m, x, c->P + 8 * j);
         else
             rho_trajetoria(c, x, c->S, c->P);
@@ -246,6 +272,14 @@ double mpc_passo(mpc *c, const double xd[4], const double refd[4], mpc_info *inf
     for (int k = 0; k < N; k++) memcpy(c->ref + 4 * k, ref, 4 * sizeof(real));
 
     mpc_info in = {0, 0, INFINITY, 0, 1, 0};
+    if (c->ac) {
+        mpc_acados_passo(c->ac, x, c->u_prev, ref, c->U, c->S, &in);
+        real u = in.finito ? fmin(fmax(c->U[0], c->cfg.u_min), c->cfg.u_max) : 0;
+        c->u_prev = u;
+        c->primeiro = 0;
+        if (info) *info = in;
+        return u;
+    }
     real *cu = chronos_u(c->ch), *csu = chronos_su(c->ch), *cs = chronos_s(c->ch);
     long long t_ini = c->relogio ? c->relogio() : 0, t_qp = t_ini;
     for (;;) {
@@ -299,4 +333,5 @@ void mpc_orcamento(mpc *c, long long (*relogio_us)(void), long long orcamento_us
 {
     c->relogio = relogio_us;
     c->orcamento_us = orcamento_us;
+    if (c->ac) mpc_acados_tempo_max(c->ac, relogio_us ? orcamento_us * 1e-6 : 0);   /* timeout do SQP */
 }
