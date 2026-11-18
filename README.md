@@ -119,6 +119,44 @@ NMPC qLPV ([comum/qlpv_mpc.c](comum/qlpv_mpc.c)), com o QP resolvido pelo CHRONO
 No ESP32 o controlador roda em `float`, com `-O3` e da IRAM. Com a configuração padrão o passo leva em média
 ~2,8 ms (máximo ~15 ms) dos 20 ms disponíveis. `furuta -bench` mede isso por etapa.
 
+### Comparação com o acados (NLP não linear completo)
+
+Com `mpc.solver = acados` o mesmo problema de otimização é resolvido pelo [acados](https://github.com/acados/acados)
+(SQP + HPIPM, Gauss-Newton com Levenberg-Marquardt), com o **modelo não linear completo** no lugar do qLPV: a
+equação de Euler-Lagrange de `modelo_ode`, integrada por RK4 em cada estágio, com derivadas exatas (CasADi). Custo,
+pesos por estágio, terminal 2P, Δu, folgas L1, passo variável e o resto do controlador (estimador, compensação do
+atraso, impulso, trim) são os mesmos; `l_max` vira o número de iterações SQP.
+
+- [comum/acados/gera.py](comum/acados/gera.py) gera o código C do solver (estrutura: N e subpassos do RK4) em
+  `comum/acados/gerado/`; os valores vêm do `furuta.ini` em tempo de execução ([comum/mpc_acados.c](comum/mpc_acados.c)).
+  O N gerado tem que ser o `mpc.Np`.
+- O acados é o submódulo `firmware/extern/acados` (v0.6.0), compilado com BLASFEO/HPIPM no alvo GENERIC (C puro)
+  no PC e no ESP32. No ESP32 roda em `double` (o acados não tem `float`), emulado por software.
+
+Preparar (uma vez; precisa de Python 3 e de ~1 GB livre):
+
+```
+git submodule update --init firmware/extern/acados
+git -C firmware/extern/acados submodule update --init external/blasfeo external/hpipm
+cmake -S firmware/extern/acados -B firmware/extern/acados/build -G "MinGW Makefiles" -DBLASFEO_TARGET=GENERIC \
+      -DHPIPM_TARGET=GENERIC -DACADOS_WITH_OPENMP=OFF -DBUILD_SHARED_LIBS=OFF -DACADOS_INSTALL_DIR=..
+cmake --build firmware/extern/acados/build --target install
+python -m venv .venv && .venv/Scripts/pip install -e firmware/extern/acados/interfaces/acados_template
+.venv/Scripts/python comum/acados/gera.py --N 6      # o mesmo Np do furuta.ini
+cd pc && mingw32-make sim_acados.exe analise_planos.exe
+sim_acados.exe furuta.ini saida.csv mpc.solver=acados
+```
+
+No firmware, `cfg -set mpc.solver=acados` troca o solver (o código gerado entra no build pelo componente
+`firmware/components/acados`).
+
+Resultado na simulação (N6, 16 sementes, 15 s): o acados sobe em 9/16, o CHRONOS em 16/16; quando sobe, os dois
+capturam em ~0,6 s e equilibram igual (100% no topo, rms θ2 ~2,4°). Resolver o NLP mais exatamente piora (5
+iterações SQP: 7/16 não sobem, 10: 8/16, 20: 11/16): com estágios de até 0,25 s o NLP exato tem mínimos locais com o
+pêndulo embaixo. O `analise_planos.exe` mostra isso passo a passo: o plano do CHRONOS, avaliado no modelo exato, é
+mais caro que o do acados e passaria do topo (o qLPV superestima a subida), mas é esse plano agressivo, corrigido pela
+realimentação, que injeta energia. Com estágios mais curtos (N12 ou mais) o acados sobe 8/8.
+
 ## Hardware
 
 | | |

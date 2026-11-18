@@ -427,7 +427,7 @@ private:
     }
 
     static uint8_t show() {
-        char buf[600];
+        static char buf[768];
         embarcado_config_texto(buf, sizeof(buf));
         btpdev::printf("%s\n", buf);
         return RESULT_OK;

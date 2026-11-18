@@ -78,13 +78,13 @@ static int resumo(const config *c, char *buf, int n)
     const mpc_config *m = &c->mpc;
     const ensaio *e = &c->e;
     return snprintf(buf, n,
-                    "mpc: Np=%d horizonte=%.3f discretizacao=%s Q=%g,%g,%g,%g Rdu=%g u=[%.3f,%.3f] peso_exp=%.2f "
+                    "mpc: solver=%s Np=%d horizonte=%.3f discretizacao=%s Q=%g,%g,%g,%g Rdu=%g u=[%.3f,%.3f] peso_exp=%.2f "
                     "l_max=%d theta1=[%.3f,%.3f]\n"
                     "fisico: L1=%.4f l2=%.4f m2=%.5f I2=%.4e mu2=%.4e\n"
                     "ensaio: Ts=%.3f duracao=%.1f modo=%s lado=%d lado_auto=%d vies=%+.4f comp_atraso_ms=%.0f impulso=%.0f/%.0f estimador=%d\n"
                     "trim: liga=%d tau=%.1f max=%.3f janela=%.3f valor=%+.4f rampa=%.1f\n"
                     "inclinacao: pontos=%d grava=%.1f amplitude=%.2f ciclos=%d seno=%+.4f cosseno=%+.4f",
-                    m->Np, (double)m->horizonte, modelo_disc_nome(m->discretizacao), (double)m->Q[0], (double)m->Q[1], (double)m->Q[2], (double)m->Q[3],
+                    m->solver == MPC_ACADOS ? "acados" : "chronos", m->Np, (double)m->horizonte, modelo_disc_nome(m->discretizacao), (double)m->Q[0], (double)m->Q[1], (double)m->Q[2], (double)m->Q[3],
                     (double)m->Rdu, (double)m->u_min, (double)m->u_max, (double)m->peso_exp, m->l_max,
                     (double)m->theta1_min, (double)m->theta1_max, c->f.L1, c->f.l2, c->f.m2, c->f.I2, c->f.mu2, e->Ts,
                     e->duracao, e->equilibrio ? "equilibrio" : "swingup", e->lado, e->lado_auto, e->subida_vies, e->comp_atraso_ms, e->impulso_a,
@@ -302,7 +302,7 @@ static const char *roda_ensaio(int modo)
             criado = true;
             mpc_orcamento(s_ctl.c, relogio_us, ts_ms * 1000LL - FOLGA_US);   /* sem estouro: corta o laço dos rho */
             int perdidas = (int)ulTaskNotifyTake(pdTRUE, 0);                 // amostras perdidas na criação
-            char txt[512];
+            char txt[768];
             resumo(&cfg, txt, sizeof(txt));       // o que está sendo usado de fato (θ1 do homing)
             temp_ini = termopar_temp();
             saida_aviso("%s ligado (%d amostras na criação), driver %.1f °C\n%s", modo == 1 ? "controle" : "a seco",
@@ -429,7 +429,7 @@ static void roda_sim(void)
     }
     int ts_ms = (int)lround(e->Ts * 1e3);
     mpc_orcamento(s_ctl.c, relogio_us, ts_ms * 1000LL - FOLGA_US - SIM_PLANTA_US);
-    char txt[512];
+    char txt[768];
     resumo(&cfg, txt, sizeof(txt));
     saida_aviso("sim ligado: planta simulada (seção [sim]: atrito seco %g, encoder %d bits, semente %d), %.0f s\n%s",
                 e->tc2, e->bits_enc, e->semente, e->duracao, txt);

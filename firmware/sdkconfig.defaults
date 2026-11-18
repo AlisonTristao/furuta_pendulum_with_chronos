@@ -36,3 +36,8 @@ CONFIG_COMPILER_OPTIMIZATION_PERF=y
 
 # Núcleo 1 dedicado ao MPC (embarcado.c): o IDLE dele pode ficar sem rodar
 # CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1 is not set
+
+# acados (mpc.solver = acados): o firmware passa de 1 MB. A placa é N16R8 (16 MB); 4 MB declarados bastam.
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"

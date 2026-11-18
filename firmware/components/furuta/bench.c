@@ -81,9 +81,10 @@ void bench_roda(const config *cfg)
     if (n < 10) n = 10;
     modelo planta = modelo_de_fisico(cfg->f, e->Ts, mc->dtheta_max);
     double x[4] = {0, 3.14159265358979 + 0.02, 0, 0};
-    saida_aviso("bench: Np %d, horizonte %.2f s, discretização %s, l_max %d, max_iter %d | %d passos (%.1f s) de "
+    saida_aviso("bench: solver %s, Np %d, horizonte %.2f s, discretização %s, l_max %d, max_iter %d | %d passos (%.1f s) de "
                 "swing-up simulado, núcleo %d, MPC %s",
-                mc->Np, (double)mc->horizonte, modelo_disc_nome(mc->discretizacao), mc->l_max, mc->op.max_iter, n,
+                mc->solver == MPC_ACADOS ? "acados (NLP não linear, double)" : "chronos (qLPV, float)", mc->Np,
+                (double)mc->horizonte, modelo_disc_nome(mc->discretizacao), mc->l_max, mc->op.max_iter, n,
                 n * e->Ts, xPortGetCoreID(), MPC_OPT_STR);
 
     size_t heap0 = heap_caps_get_free_size(MALLOC_CAP_8BIT);

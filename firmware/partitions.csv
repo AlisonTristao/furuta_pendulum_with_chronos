@@ -1,0 +1,6 @@
+# Mesma disposição da tabela padrão (single app), com o app de 3 MB: o acados (mpc.solver = acados) não cabe em 1 MB.
+# O nvs fica no mesmo endereço (a inclinação da mesa gravada continua valendo).
+# Name,   Type, SubType, Offset,  Size
+nvs,      data, nvs,     0x9000,  0x6000
+phy_init, data, phy,     0xf000,  0x1000
+factory,  app,  factory, 0x10000, 3M
