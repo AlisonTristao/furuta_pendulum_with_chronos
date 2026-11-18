@@ -20,6 +20,8 @@
 //
 // Tarefas: comms (prioridade 10) e shell da BTPDevice no núcleo 0, abaixo da malha de 1 kHz (configMAX - 2); a
 // telemetria (prioridade 4) também no núcleo 0. O núcleo 1 fica só com o MPC.
+#include "esp_heap_caps.h"
+#include "esp_rom_sys.h"
 #include <BtpDevice.h>
 
 #include <cmath>
@@ -455,8 +457,61 @@ void saida_btp(int aviso, const char* texto) {
 
 }  // namespace
 
+#ifdef FURUTA_BENCH_SERIAL
+// esp32s3_bench: sem BTP/TinyUSB. O boot roda o furuta -bench (mesma tarefa mpc, mesma pilha) com o CHRONOS e
+// com o acados e imprime no console USB-JTAG (pio device monitor). Para medir numa placa solta, sem o TraceView.
+static void saida_console(int aviso, const char* texto) {
+    if (aviso) printf("! %s\n", texto);
+    else printf("%s", texto);
+    fflush(stdout);
+}
+
+static void alocacao_falhou(size_t tam, uint32_t, const char* func) {
+    esp_rom_printf("\n!!! alocação falhou: %u B (%s), heap livre %u B, maior bloco %u B\n", (unsigned)tam, func,
+                   (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT),
+                   (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+}
+
+static void sinal_de_vida(void*) {   // núcleo 0: distingue núcleo 1 preso de sistema inteiro travado
+    for (int s = 0;; s += 5) {
+        vTaskDelay(pdMS_TO_TICKS(5000));
+        printf("[vivo %d s, heap livre %u B]\n", s + 5, (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT));
+    }
+}
+
+static void bench_serial(const char* solver, const char* duracao) {
+    char a[64], b[64];
+    snprintf(a, sizeof a, "mpc.solver=%s", solver);
+    snprintf(b, sizeof b, "ensaio.duracao=%s", duracao);
+    printf("\n===== bench %s, %s s simulados =====\n", solver, duracao);
+    if (!embarcado_config(a) || !embarcado_config(b)) printf("! config recusada\n");
+    const char* r = embarcado_liga(3);
+    if (r) printf("! bench recusado: %s\n", r);
+    vTaskDelay(pdMS_TO_TICKS(200));
+    while (embarcado_ativo()) vTaskDelay(pdMS_TO_TICKS(200));
+}
+#endif
+
 extern "C" void app_main(void) {
     static const char* TAG = "furuta";
+#ifdef FURUTA_BENCH_SERIAL
+    for (int i = 30; i > 0; i--) {   // tempo para o monitor abrir (o upload do pio ainda demora após o reset)
+        printf("bench pela serial em %d s\n", i);
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+    embarcado_init();
+    saida_registra(saida_console);
+    printf("heap livre no boot %u B, maior bloco %u B\n", (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT),
+           (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+    heap_caps_register_failed_alloc_callback(alocacao_falhou);
+    xTaskCreatePinnedToCore(sinal_de_vida, "vivo", 3072, nullptr, 3, nullptr, 0);
+    bench_serial("acados", "0.2");   // 10 passos: rodadas curtas primeiro, para ter números mesmo se travar
+    bench_serial("acados", "1");
+    bench_serial("acados", "3");
+    bench_serial("chronos", "30");
+    printf("\n===== fim dos benches =====\n");
+    for (;;) vTaskDelay(pdMS_TO_TICKS(1000));
+#endif
 #ifdef FURUTA_DEBUG_BOOT   // esp32s3_debug: o console (USB-JTAG) fica visível antes de o TinyUSB tomar a USB
     for (int i = 4; i > 0; i--) {
         ESP_LOGI(TAG, "boot: BTP em %d s", i);

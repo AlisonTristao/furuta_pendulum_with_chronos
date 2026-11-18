@@ -22,6 +22,11 @@ extern const char furuta_ini[];               // pc/furuta.ini embutido (furuta_
 
 void bench_roda(const config *cfg);           // bench.c
 
+// Pilha da tarefa do MPC. O ambiente esp32s3_bench usa 48 KB para medir o pico do acados (o bench imprime a
+// pilha livre mínima): com 12 KB o acados travou a placa (passo ~17 do bench).
+#ifndef MPC_PILHA
+#define MPC_PILHA 12288
+#endif
 static config s_cfg;                        // configuração em uso (cfg -set), copiada no início do ensaio
 static ensaio_resultado s_ultimo;           // resultado do último ensaio de controle (furuta -lote)
 static portMUX_TYPE s_mux_res = portMUX_INITIALIZER_UNLOCKED;
@@ -509,5 +514,5 @@ void embarcado_init(void)
     embarcado_config_padrao();
     s_fila_tel = xQueueCreate(64, sizeof(telemetria_t));
     // núcleo 1 só para o MPC
-    xTaskCreatePinnedToCore(tarefa_mpc, "mpc", 12288, NULL, configMAX_PRIORITIES - 2, &s_tarefa_mpc, 1);
+    xTaskCreatePinnedToCore(tarefa_mpc, "mpc", MPC_PILHA, NULL, configMAX_PRIORITIES - 2, &s_tarefa_mpc, 1);
 }

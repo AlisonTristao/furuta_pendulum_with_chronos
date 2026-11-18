@@ -15,10 +15,14 @@
 
 #include "esp_cpu.h"
 #include "esp_heap_caps.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "sdkconfig.h"
 
+#ifndef MPC_PILHA
+#define MPC_PILHA 12288   // embarcado.c
+#endif
 #define PASSOS_MAX 1500   // 30 s a 50 Hz
 #define MHZ CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ
 
@@ -88,6 +92,8 @@ void bench_roda(const config *cfg)
                 n * e->Ts, xPortGetCoreID(), MPC_OPT_STR);
 
     size_t heap0 = heap_caps_get_free_size(MALLOC_CAP_8BIT);
+    saida_aviso("bench: antes de criar o MPC: heap livre %u B, maior bloco %u B", (unsigned)heap0,
+                (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
     unsigned c0 = ciclos();
     controlador ctl;
     if (controlador_cria(&ctl, cfg, x) != 0) {
@@ -96,6 +102,8 @@ void bench_roda(const config *cfg)
     }
     double t_cria = (unsigned)(ciclos() - c0) / (double)MHZ / 1000.0;
     size_t heap = heap0 - heap_caps_get_free_size(MALLOC_CAP_8BIT);
+    saida_aviso("bench: MPC criado em %.1f ms, heap %u B, heap livre %u B", t_cria, (unsigned)heap,
+                (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT));
 
     memset(soma_l, 0, sizeof(soma_l));
     memset(max_l, 0, sizeof(max_l));
@@ -107,6 +115,8 @@ void bench_roda(const config *cfg)
     long it_soma = 0, qp_soma = 0;
     double a_ap = 0, th1_max = 0;
     const int32_t ts_us = (int32_t)lround(e->Ts * 1e6);
+    int64_t t_ini = esp_timer_get_time(), t_cede = t_ini, t_prog = t_ini;
+    size_t heap_min = heap_caps_get_free_size(MALLOC_CAP_8BIT);
     for (int k = 0; k < n; k++) {
         double xm[4] = {x[0], x[1], x[2], x[3]};   // o controlador troca dθ2 pelo estimado
         mpc_info in;
@@ -130,9 +140,23 @@ void bench_roda(const config *cfg)
         double th = x[1] - 6.283185307179586 * floor((x[1] + 3.14159265358979) / 6.283185307179586);
         topo += fabs(th) < 0.35;
         if (fabs(x[0]) > th1_max) th1_max = fabs(x[0]);
-        if ((k & 15) == 15) vTaskDelay(1);   // deixa o IDLE do núcleo 1 rodar
+        size_t hl = heap_caps_get_free_size(MALLOC_CAP_8BIT);
+        if (hl < heap_min) heap_min = hl;
+        int64_t agora = esp_timer_get_time();
+        if (agora - t_cede > 100000) {   // a cada 100 ms (não a cada N passos: no acados um passo leva ~1 s)
+            vTaskDelay(1);               // deixa o IDLE do núcleo 1 rodar
+            t_cede = esp_timer_get_time();
+        }
+        if (agora - t_prog >= (mc->solver == MPC_ACADOS ? 0 : 2000000)) {   // progresso: 2 s (acados: todo passo)
+            t_prog = agora;
+            double dec = (agora - t_ini) * 1e-6;
+            saida_aviso("bench: %d%% (%d/%d passos) | %.0f s, último passo %.1f ms, faltam ~%.0f s", 100 * (k + 1) / n,
+                        k + 1, n, dec, total / (double)MHZ / 1000.0, dec / (k + 1) * (n - k - 1));
+        }
     }
     chronos_relogio = NULL;
+    double t_bench = (esp_timer_get_time() - t_ini) * 1e-6;
+    unsigned pilha_livre = (unsigned)uxTaskGetStackHighWaterMark(NULL);   // bytes (ESP-IDF: em bytes)
     controlador_libera(&ctl);
 
     long long tot = soma_l[NL - 1] > 0 ? soma_l[NL - 1] : 1;
@@ -153,4 +177,8 @@ void bench_roda(const config *cfg)
                 soma / 1000.0 / n, t[n / 2] / 1000.0, t[n * 99 / 100] / 1000.0, t[n - 1] / 1000.0, e->Ts * 1e3,
                 estouros, (double)qp_soma / n, qp_max, (double)it_soma / n, it_max, t_cria, (unsigned)heap,
                 100 * topo / n, th1_max, nao_finito);
+    saida_aviso("bench: memória: heap do MPC %u B na criação, pico %u B durante os passos | pilha livre mínima da "
+                "tarefa %u B (pilha da tarefa %u B: pico usado ~%u B) | bench levou %.1f s",
+                (unsigned)heap, (unsigned)(heap0 > heap_min ? heap0 - heap_min : 0), pilha_livre, (unsigned)MPC_PILHA,
+                (unsigned)(MPC_PILHA - pilha_livre), t_bench);
 }

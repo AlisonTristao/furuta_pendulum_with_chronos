@@ -44,3 +44,8 @@ sim_f.exe: sim.c periodo.c $(OBJF) $(HDRS)
 
 clean:
 	rm -rf *.exe *.csv obj_f
+
+# heap pedido na criação, CHRONOS x acados (mede_heap.c; conta malloc/calloc pelo --wrap)
+mede_heap.exe: mede_heap.c $(NUCLEO) $(AC_SRC) $(HDRS)
+	$(CC) $(CFLAGS) $(AC_INC) -o $@ mede_heap.c $(NUCLEO) $(AC_SRC) $(AC_LIB) $(LDLIBS) \
+	      -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc
