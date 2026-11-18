@@ -58,6 +58,10 @@ double mpc_passo(mpc *c, const double x[4], const double ref[4], mpc_info *info)
 /* Predição do último passo: U (Np) e s (4×Np, coluna k = x(k+1|k)). */
 const real *mpc_U(const mpc *c);
 const real *mpc_S(const mpc *c);
+/* Entrada do último mpc_passo: x, ref e o u anterior que ele usou (análise: rodar outro MPC no mesmo estado). */
+void mpc_ultima_entrada(const mpc *c, real x[4], real ref[4], real *u_prev);
+/* Backend acados (mpc.solver = acados; NULL no CHRONOS). */
+struct mpc_acados *mpc_ac(const mpc *c);
 /* Matriz terminal usada (4×4, coluna; zeros sem terminal). */
 const real *mpc_P_terminal(const mpc *c);
 /* Orçamento de tempo por passo (embarcado): depois de cada QP, só faz outro se o tempo gasto mais o do último

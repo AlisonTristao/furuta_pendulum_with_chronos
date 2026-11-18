@@ -26,6 +26,10 @@ all: sim.exe sim_f.exe
 sim_acados.exe: sim.c $(NUCLEO) $(AC_SRC) $(HDRS)
 	$(CC) $(CFLAGS) $(AC_INC) -o $@ sim.c $(NUCLEO) $(AC_SRC) $(AC_LIB) $(LDLIBS)
 
+# análise: plano do CHRONOS x solução do acados no custo do NLP exato, no mesmo estado (analise_planos.c)
+analise_planos.exe: analise_planos.c $(NUCLEO) $(AC_SRC) $(HDRS)
+	$(CC) $(CFLAGS) $(AC_INC) -o $@ analise_planos.c $(NUCLEO) $(AC_SRC) $(AC_LIB) $(LDLIBS)
+
 sim.exe: sim.c $(NUCLEO) $(HDRS)
 	$(CC) $(CFLAGS) -o $@ sim.c $(NUCLEO) $(LDLIBS)
 

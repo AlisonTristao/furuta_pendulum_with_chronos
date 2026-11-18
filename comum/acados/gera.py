@@ -137,6 +137,9 @@ def main():
                                           "acados_sim_solver_furuta.h", "acados_sim_solver.pxd", "acados_solver.pxd"):
             os.remove(os.path.join(a.saida, f))
     os.remove(os.path.join(a.saida, json))
+    with open(os.path.join(a.saida, "furuta_gerado.h"), "w", encoding="utf-8") as f:
+        f.write(f"/* Gerado por comum/acados/gera.py: opções da geração que o mpc_acados.c precisa saber. */\n"
+                f"#define FURUTA_NSUB {a.nsub}   /* subpassos do RK4 por estágio */\n")
     print(f"gerado em {a.saida}: N = {N}, nsub = {a.nsub}, QP = {a.qp}")
 
 

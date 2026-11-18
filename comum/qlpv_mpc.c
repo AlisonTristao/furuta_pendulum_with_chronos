@@ -20,6 +20,7 @@ struct mpc {
     real Pterm[16];
     long long (*relogio)(void);   /* orçamento de tempo do laço dos ρ (mpc_orcamento); NULL = sem limite */
     long long orcamento_us;
+    real x_ult[4], ref_ult[4], u_prev_ult;   /* entrada do último passo (mpc_ultima_entrada) */
 };
 
 mpc_config mpc_config_artigo(void)
@@ -254,6 +255,7 @@ double mpc_passo(mpc *c, const double xd[4], const double refd[4], mpc_info *inf
 {
     real x[4] = {xd[0], xd[1], xd[2], xd[3]}, ref[4] = {refd[0], refd[1], refd[2], refd[3]};
     int N = c->N;
+    memcpy(c->x_ult, x, sizeof(x)), memcpy(c->ref_ult, ref, sizeof(ref)), c->u_prev_ult = c->u_prev;
     CHRONOS_T(12, {
         if (!c->primeiro && !c->h) {                   /* warm start: predição anterior deslocada */
             memmove(c->S, c->S + 4, 4 * (N - 1) * sizeof(real));
@@ -327,6 +329,11 @@ double mpc_passo(mpc *c, const double xd[4], const double refd[4], mpc_info *inf
 
 const real *mpc_U(const mpc *c) { return c->U; }
 const real *mpc_S(const mpc *c) { return c->S; }
+void mpc_ultima_entrada(const mpc *c, real x[4], real ref[4], real *u_prev)
+{
+    memcpy(x, c->x_ult, 4 * sizeof(real)), memcpy(ref, c->ref_ult, 4 * sizeof(real)), *u_prev = c->u_prev_ult;
+}
+struct mpc_acados *mpc_ac(const mpc *c) { return c->ac; }
 const real *mpc_P_terminal(const mpc *c) { return c->Pterm; }
 
 void mpc_orcamento(mpc *c, long long (*relogio_us)(void), long long orcamento_us)

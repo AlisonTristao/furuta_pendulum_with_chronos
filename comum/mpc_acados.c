@@ -7,6 +7,7 @@
 #include "acados/utils/types.h"
 #include "acados_c/ocp_nlp_interface.h"
 #include "acados_solver_furuta.h"
+#include "furuta_gerado.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,6 +26,9 @@ struct mpc_acados {
     ocp_nlp_solver *solver;
     void *opts;
     int N;
+    modelo m;                    /* para o rollout de mpc_acados_custo */
+    double h[FURUTA_N];          /* duração de cada estágio */
+    double lbx[3], ubx[3];       /* limites suaves (θ1, dθ1, dθ2) */
 };
 
 static void custo_set(mpc_acados *a, int k, const char *campo, double *v)
@@ -47,6 +51,8 @@ mpc_acados *mpc_acados_cria(const mpc_config *cfg, const modelo *m, const real *
     }
     mpc_acados *a = (mpc_acados *)calloc(1, sizeof(mpc_acados));
     a->N = N;
+    a->m = *m;
+    for (int k = 0; k < N; k++) a->h[k] = h ? (double)h[k] : m->Ts;
     a->cap = furuta_acados_create_capsule();
     if (furuta_acados_create(a->cap)) {
         fprintf(stderr, "mpc_acados: furuta_acados_create falhou\n");
@@ -94,6 +100,7 @@ mpc_acados *mpc_acados_cria(const mpc_config *cfg, const modelo *m, const real *
         restr_set(a, k, "lg", &dumin), restr_set(a, k, "ug", &dumax);
     }
     for (int k = 1; k <= N; k++) restr_set(a, k, "lbx", lbx), restr_set(a, k, "ubx", ubx);
+    memcpy(a->lbx, lbx, sizeof(lbx)), memcpy(a->ubx, ubx, sizeof(ubx));
     /* SQP: até l_max iterações (o papel do laço dos ρ) e tolerância acados_tol */
     int it = cfg->l_max;
     double tol = cfg->acados_tol > 0 ? cfg->acados_tol : 1e-6;
@@ -179,7 +186,45 @@ void mpc_acados_passo(mpc_acados *a, const real x[4], real u_prev, const real re
     }
 }
 
+double mpc_acados_custo(mpc_acados *a, const real x[4], real u_prev, const real ref[4], const real *U, real *S)
+{
+    int N = a->N;
+    static const int ib[3] = {0, 2, 3};
+    double x0[NX] = {x[0], x[1], x[2], x[3], u_prev}, xk[4] = {x[0], x[1], x[2], x[3]};
+    double yref[NY] = {ref[0], ref[1], ref[2], ref[3], 0};
+    restr_set(a, 0, "lbx", x0), restr_set(a, 0, "ubx", x0);
+    for (int k = 0; k < N; k++) custo_set(a, k, "yref", yref);
+    custo_set(a, N, "yref", yref);
+    ocp_nlp_out_set(a->config, a->dims, a->out, a->in, 0, "x", x0);
+    modelo mk = a->m;
+    for (int k = 0; k < N; k++) {
+        mk.Ts = a->h[k];
+        modelo_passo(&mk, xk, (double)U[k], FURUTA_NSUB);   /* o mesmo RK4 do código gerado */
+        double xn[NX] = {xk[0], xk[1], xk[2], xk[3], U[k]}, uk = U[k], sl[3], su[3];
+        for (int i = 0; i < 3; i++) {   /* folgas mínimas que satisfazem os limites suaves */
+            sl[i] = fmax(0, a->lbx[i] - xk[ib[i]]);
+            su[i] = fmax(0, xk[ib[i]] - a->ubx[i]);
+        }
+        ocp_nlp_out_set(a->config, a->dims, a->out, a->in, k + 1, "x", xn);
+        ocp_nlp_out_set(a->config, a->dims, a->out, a->in, k, "u", &uk);
+        ocp_nlp_out_set(a->config, a->dims, a->out, a->in, k + 1, "sl", sl);
+        ocp_nlp_out_set(a->config, a->dims, a->out, a->in, k + 1, "su", su);
+        if (S)
+            for (int i = 0; i < 4; i++) S[4 * k + i] = (real)xk[i];
+    }
+    double c = 0;
+    ocp_nlp_eval_cost(a->solver, a->in, a->out);
+    ocp_nlp_get(a->solver, "cost_value", &c);
+    return c;
+}
+
 #else
+
+double mpc_acados_custo(mpc_acados *a, const real x[4], real u_prev, const real ref[4], const real *U, real *S)
+{
+    (void)a, (void)x, (void)u_prev, (void)ref, (void)U, (void)S;
+    return NAN;
+}
 
 mpc_acados *mpc_acados_cria(const mpc_config *cfg, const modelo *m, const real *h, const real *w, const real *Pterm)
 {

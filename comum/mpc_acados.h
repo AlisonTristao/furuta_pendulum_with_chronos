@@ -21,6 +21,11 @@ void mpc_acados_libera(mpc_acados *a);
 void mpc_acados_passo(mpc_acados *a, const real x[4], real u_prev, const real ref[4], real *U, real *S,
                       mpc_info *info);
 
+/* Custo do NLP (com o modelo não linear exato) da sequência U a partir de x: simula U com o mesmo RK4 do código
+ * gerado, põe as folgas mínimas e avalia o custo. S (4×N, ou NULL) recebe o rollout. Para comparar planos (por
+ * exemplo, o do CHRONOS) no mesmo problema. Sobrescreve o iterado do solver. */
+double mpc_acados_custo(mpc_acados *a, const real x[4], real u_prev, const real ref[4], const real *U, real *S);
+
 /* Tempo máximo do SQP [s] (orçamento do embarcado; 0 = sem limite). */
 void mpc_acados_tempo_max(mpc_acados *a, double s);
 
