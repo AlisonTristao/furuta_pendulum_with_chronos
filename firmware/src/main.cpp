@@ -249,7 +249,8 @@ private:
     static uint8_t pede(op_pedido p, double arg = 0, int dur = 0) {
         const char* e = operacao_pede(p, arg, dur);
         if (e) return err(e);
-        tracekit::printf("%s: iniciado; andamento no log (furuta -stop interrompe)\n", operacao_nome());
+        // pelo pedido e não pelo operacao_nome(): a tarefa ainda pode não ter saído de LIVRE
+        tracekit::printf("%s: iniciado; andamento no log (furuta -stop interrompe)\n", operacao_pedido_nome(p));
         return RESULT_OK;
     }
 
