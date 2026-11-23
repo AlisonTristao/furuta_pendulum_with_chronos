@@ -34,7 +34,8 @@ def _antes_do_upload(source, target, env):
             print("grava_s3: nenhuma placa (nem 'furuta' nem USB-JTAG). Segure BOOT, aperte RESET, solte BOOT.")
             env.Exit(1)
         print("grava_s3: btp -bootloader em %s (feche o TraceView se a porta estiver ocupada)" % app)
-        r = subprocess.run([sys.executable, BTP_TERM, app, "btp -bootloader", "--wait", "0.5"])
+        r = subprocess.run([sys.executable, BTP_TERM, app, "btp -bootloader", "--wait", "0.5"],
+                           env=dict(os.environ, PYTHONIOENCODING="utf-8"))
         if r.returncode != 0:
             print("grava_s3: %s não respondeu ao btp -bootloader (TraceView com a porta?)" % app)
             env.Exit(1)

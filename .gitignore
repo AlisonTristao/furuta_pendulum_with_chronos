@@ -5,6 +5,10 @@ firmware/sdkconfig.*
 !firmware/sdkconfig.defaults
 !firmware/sdkconfig.debug
 firmware/managed_components/
+# Chave do TCP e redes Wi-Fi (vão para o LittleFS com pio run -t uploadfs): nunca no git
+firmware/data/*.key
+firmware/data/*.key.imported
+firmware/data/wifi.txt
 
 # Python
 __pycache__/

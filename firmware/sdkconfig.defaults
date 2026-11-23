@@ -12,8 +12,7 @@ CONFIG_LOG_DEFAULT_LEVEL_NONE=y
 CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y
 CONFIG_TRACEKIT_LOG_LEVEL_NONE=y
 
-# Só o link Serial: sem Wi-Fi, BLE e ESP-NOW
-# CONFIG_TRACEKIT_LINK_TCP is not set
+# Links Serial (padrão) e TCP (btp -link_set tcp; Wi-Fi com a chave furuta.key). Sem BLE (NimBLE desligado) e ESP-NOW
 # CONFIG_TRACEKIT_LINK_ESPNOW is not set
 
 
@@ -37,7 +36,15 @@ CONFIG_COMPILER_OPTIMIZATION_PERF=y
 # Núcleo 1 dedicado ao MPC (embarcado.c): o IDLE dele pode ficar sem rodar
 # CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1 is not set
 
-# acados (mpc.solver = acados): o firmware passa de 1 MB. A placa é N16R8 (16 MB); 4 MB declarados bastam.
-CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+# Placa N16R8 (16 MB, lido pelo esptool): tabela da TraceKit com app, recovery (ota_0) e LittleFS
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
 CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# PSRAM octal de 8 MB (N16R8; GPIO 33-37, já reservados em config.h). Só por heap_caps_malloc(MALLOC_CAP_SPIRAM): o
+# malloc() do resto (MPC, acados) continua na RAM interna, mais rápida. Vão para ela os buffers da TraceKit
+# (Psram::Buffers) e os do Wi-Fi/lwIP: sem isso o link TCP deixava a RAM interna perto do fim.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_USE_CAPS_ALLOC=y
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y

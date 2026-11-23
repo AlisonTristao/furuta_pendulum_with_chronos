@@ -213,6 +213,29 @@ gravação da ROM por 30 s. O mesmo comando pode ser dado no terminal do TraceVi
 O ambiente `esp32s3_debug` (`pio run -e esp32s3_debug -t upload`) mostra os logs do boot no USB-Serial-JTAG antes
 de a USB passar para a TraceKit, com o relatório de inicialização dela (`debug_log`).
 
+A flash usa a tabela da TraceKit para 16 MB (`partitions.csv`): app, **recovery** (atualização pelo Wi-Fi, gravado
+junto pelo `pio run -t upload` na primeira vez) e LittleFS (`pio run -t uploadfs` grava a pasta `data/`).
+
+### Pelo Wi-Fi (link TCP)
+
+A placa sobe na Serial. O TCP é cifrado, então precisa de uma chave (`data/furuta.key`, fora do git):
+
+```
+cd firmware
+python components/TraceKit/tools/provision_key.py data/furuta.key   # pede as senhas E e L
+pio run -t uploadfs                                                  # data/ -> LittleFS (apaga redes salvas)
+```
+
+No primeiro boot a chave vai para o NVS (o arquivo vira `furuta.key.imported`). No TraceView, configure a mesma
+senha E no dispositivo. Depois, pela Serial:
+
+1. adicione a rede no painel TraceKit do TraceView (Wi-Fi) ou com `btp -wifi_add <ssid>, <senha>`;
+2. `btp -link_set tcp` e `btp -reboot`: a placa aparece como **furuta.local** (porta 44300).
+
+Para voltar: `btp -link_set serial` e `btp -reboot`. Se o Wi-Fi salvo não conectar, ligue a placa com o **fim de
+curso negativo apertado**: ela sobe na Serial. Com o TCP ativo, `btp -recovery` (ou *File → Upload Firmware* no
+TraceView) atualiza o firmware pelo Wi-Fi.
+
 ## Operação pelo TraceView
 
 1. Instale o [TraceView](https://github.com/AlisonTristao/TraceView/releases).
@@ -235,6 +258,7 @@ de a USB passar para a TraceKit, com o relatório de inicialização dela (`debu
 | `ini -show` / `ini -reset` | configuração em uso / volta ao `furuta.ini` embutido |
 | `pinos -entradas` / `-i2c` / `-motor` | teste de bancada |
 | `btp -bootloader` | modo de gravação da ROM por 30 s, sem os botões (os comandos `btp` e `cfg` são da TraceKit) |
+| `btp -link_set <serial\|tcp>` / `btp -wifi_add` | link do próximo boot / redes Wi-Fi (ver [Pelo Wi-Fi](#pelo-wi-fi-link-tcp)) |
 
 Sequência típica: `furuta -home`, depois `furuta -dry` para conferir os sinais, depois `furuta -start`.
 

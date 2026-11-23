@@ -1,6 +1,17 @@
-# Mesma disposição da tabela padrão (single app), com o app de 3 MB: o acados (mpc.solver = acados) não cabe em 1 MB.
-# O nvs fica no mesmo endereço (a inclinação da mesa gravada continua valendo).
-# Name,   Type, SubType, Offset,  Size
-nvs,      data, nvs,     0x9000,  0x6000
-phy_init, data, phy,     0xf000,  0x1000
-factory,  app,  factory, 0x10000, 3M
+# Cópia de components/TraceKit/partitions/tracekit_16mb.csv (placa N16R8: flash de 16 MB, lida pelo esptool).
+# O nvs fica no mesmo endereço de antes (0x9000); a inclinação gravada pelo -inclina pode precisar ser medida de novo.
+# TraceKit with recovery, 16 MB flash (docs/PLANO.md 4.14, D19).
+# The application goes to `factory` (where `pio run -t upload` and
+# `idf.py flash` already write it); the recovery firmware lives in `ota_0`
+# and only runs when the otadata points at it. Keep the labels: the library
+# and the recovery look for "btp_recovery" and "storage".
+# The application takes all the flash the recovery (1 MB) and LittleFS (1 MB)
+# leave. LittleFS is 1 MB on purpose: settings, wifi.txt, the key file and
+# small app files fit with room to spare; logs and bulk data belong on an SD
+# card. To give a project more files, move space from `app` to `storage`.
+# Name,    Type, SubType,  Offset,   Size
+nvs,       data, nvs,      0x9000,   0x5000,
+otadata,   data, ota,      0xe000,   0x2000,
+app,       app,  factory,  0x10000,  0xdf0000,
+btp_recovery, app, ota_0,    0xe00000, 0x100000,
+storage,   data, littlefs, 0xf00000, 0x100000,

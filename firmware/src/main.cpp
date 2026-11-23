@@ -76,25 +76,26 @@ class Furuta : public tracekit::App {
 public:
     tracekit::DeviceConfig config() const override {
         return {
-            .name = "furuta",
-            .link = tracekit::Link::Serial,
+            .name = "furuta",   // no TCP: furuta.local
+            // Link salvo no NVS (btp -link_set tcp|serial e btp -reboot); Serial sem nada salvo ou se o TCP não sobe
+            // (sem chave). Saída de emergência, se o Wi-Fi salvo não conecta: fim de curso negativo apertado no boot
+            // força a Serial (controle_init já leu as chaves).
+            .link = controle_fim_neg() ? tracekit::Link::Serial : tracekit::Link::FromSettings,
+            .fallback = tracekit::Link::Serial,
             .memory = tracekit::Memory::Medium,
             .comms = {.core = 0, .priority = 10U, .period_ms = 1U},
             .shell = {.core = 0},
             .serial_port = tracekit::SerialPort::Usb,   // TinyUSB CDC na USB nativa
-            .serial_cleartext = true,
+            .serial_cleartext = true,   // a Serial fica em claro mesmo com a chave; o TCP é sempre cifrado
 #ifdef FURUTA_DEBUG_BOOT
             .debug_log = true,   // esp32s3_debug: etapas do begin(), heap e pilhas no console USB-JTAG
 #endif
-            // Sem recovery: a tabela de partições não tem o ota_0 (o app do acados ocupa 3 MB) e o OTA precisaria de
-            // Wi-Fi com chave. A gravação é pela USB (btp -bootloader ou BOOT/RESET).
-            .recovery = {.enabled = false},
+            // recovery (padrão): btp -recovery / File → Upload Firmware no TraceView, pelo Wi-Fi (ota_0 da tabela)
         };
     }
-    // Sem chave (só o link Serial) e sem LittleFS (a tabela de partições não tem a "storage")
-    tracekit::StorageConfig storage() const override {
-        return {.fs = {.partition = ""}, .key = tracekit::KeySource::None};
-    }
+    // Chave do TCP: data/furuta.key (provision_key.py), importada para o NVS no primeiro boot. LittleFS na partição
+    // "storage" (wifi.txt, a chave antes da importação).
+    tracekit::StorageConfig storage() const override { return {.key_file = "furuta.key"}; }
 
     void commands(tracekit::Commands& c) override {
         c.module("furuta", "Pêndulo: malha interna e ensaio")
