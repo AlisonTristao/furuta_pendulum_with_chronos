@@ -90,6 +90,7 @@ const char *pinos_motor(void)
     if (gpio_get_level(PIN_FLT) == 0 && USA_PINO_FALHA)
         saida_printf("nFAULT em 0 antes de ligar: falha no driver ou falta pull-up\n");
     int dir0 = gpio_get_level(PIN_DIR);          // o gerador de passos guarda o sentido: devolve igual no fim
+    gpio_hold_dis(PIN_EN);                       // desligado, o EN fica com hold (stepper_habilita)
     gpio_set_level(PIN_EN, 0);
     vTaskDelay(pdMS_TO_TICKS(50));
     saida_printf("driver ligado. Cada modo: +1/8 de volta do motor e volta. O ângulo tem que ser o mesmo.\n");
@@ -106,6 +107,7 @@ const char *pinos_motor(void)
     micropasso(MICROPASSO);
     gpio_set_level(PIN_DIR, dir0);
     gpio_set_level(PIN_EN, 1);
+    gpio_hold_en(PIN_EN);
     saida_printf("driver desligado\n");
     return NULL;
 }

@@ -57,8 +57,10 @@ void stepper_init(void)
                         (1ULL << PIN_M0) | (1ULL << PIN_M1) | (1ULL << PIN_M2),
         .mode = GPIO_MODE_INPUT_OUTPUT,             // lê o nível de volta (pinos -motor devolve o DIR igual)
     };
+    gpio_hold_dis(PIN_EN);                          // o hold de antes do reset (stepper_habilita) solta só aqui
     gpio_config(&out);
     gpio_set_level(PIN_EN, 1);                      // começa desligado
+    gpio_hold_en(PIN_EN);
     gpio_set_level(PIN_STEP, 0);
     gpio_set_level(PIN_DIR, DIR_SINAL > 0);         // dir = +1
     configura_micropasso();
@@ -82,10 +84,15 @@ void stepper_init(void)
     gptimer_start(timer);
 }
 
+// Desligado, o nENABLE fica em 1 com o hold do pad (GPIO6 é RTC no S3): o hold passa pelo reset por software, e o modo
+// de gravação da ROM (btp -bootloader) e o recovery da TraceKit não mexem no pino. Solto, o nENBL do DRV8825 tem
+// pull-down interno: o driver ligaria, energizando o motor (apitando) enquanto a placa não roda este firmware.
 void stepper_habilita(bool ligado)
 {
     if (!ligado) s_inc = 0;
+    if (ligado) gpio_hold_dis(PIN_EN);
     gpio_set_level(PIN_EN, ligado ? 0 : 1);
+    if (!ligado) gpio_hold_en(PIN_EN);
     s_habilitado = ligado;
 }
 
