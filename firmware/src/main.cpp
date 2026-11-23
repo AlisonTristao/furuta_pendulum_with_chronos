@@ -1,4 +1,4 @@
-// Pêndulo de Furuta no ESP32-S3: app_main e a comunicação com o TraceView, um dispositivo BTP "furuta" pela USB
+// Pêndulo de Furuta no ESP32-S3: app_main e a comunicação com o TraceView, um dispositivo TraceKit "furuta" pela USB
 // nativa (Serial, sem criptografia). O núcleo em C (malha, motor, encoder, MPC) está em components/furuta.
 //
 // Terminal (help lista tudo):
@@ -9,20 +9,22 @@
 //   furuta -sim                                                ensaio simulado em tempo real, com telemetria (sem motor)
 //   furuta -ident <l2>                                         oscilação livre -> I2, mu2 (ident.c; era o ident.exe)
 //   furuta -calibra                                            zero do θ2 pelo centro da oscilação livre (ident.c)
-//   cfg -set <secao.chave=valor> | -show | -reset             configuração (chaves do pc/furuta.ini; listas com
-//                                                              espaço: cfg -set mpc.Q=10 100 5 1)
+//   ini -set <secao.chave=valor> | -show | -reset             configuração (chaves do pc/furuta.ini; listas com
+//                                                              espaço: ini -set mpc.Q=10 100 5 1). Não é "cfg": esse
+//                                                              módulo é da TraceKit (configurações no NVS)
 //   pinos -entradas | -i2c | -motor                            teste de bancada (pinos.c)
+//   btp -bootloader                                            da TraceKit: modo de gravação da ROM por 30 s (sem BOOT)
 // Tópicos:
 //   controle  a cada período do MPC durante o ensaio (evento): t, θ1, θ2 ([-π, π), 0 = topo), dθ1, dθ2 (estimado), u, a, n_qp, n_it,
 //             t_calc, estouros
 //   sensores  leitura da malha de 1 kHz, até 125 Hz (também fora do ensaio)
 //   maquina   texto: estado da malha, erro, fase do ensaio, chaves, nFAULT, encoder
 //
-// Tarefas: comms (prioridade 10) e shell da BTPDevice no núcleo 0, abaixo da malha de 1 kHz (configMAX - 2); a
+// Tarefas: comms (prioridade 10) e shell da TraceKit no núcleo 0, abaixo da malha de 1 kHz (configMAX - 2); a
 // telemetria (prioridade 4) também no núcleo 0. O núcleo 1 fica só com o MPC.
 #include "esp_heap_caps.h"
 #include "esp_rom_sys.h"
-#include <BtpDevice.h>
+#include <TraceKit.h>
 
 #include <cmath>
 
@@ -37,8 +39,6 @@ extern "C" {
 #include "stepper.h"
 #include "termopar.h"
 }
-
-#include "gravacao.h"
 
 #include "esp_log.h"
 #include "esp_random.h"
@@ -72,27 +72,37 @@ float wrap_histerese(float a) {
     return y;
 }
 
-class Furuta : public btpdev::App {
+class Furuta : public tracekit::App {
 public:
-    btpdev::DeviceConfig config() const override {
+    tracekit::DeviceConfig config() const override {
         return {
             .name = "furuta",
-            .link = btpdev::Link::Serial,
-            .memory = btpdev::Memory::Medium,
+            .link = tracekit::Link::Serial,
+            .memory = tracekit::Memory::Medium,
             .comms = {.core = 0, .priority = 10U, .period_ms = 1U},
             .shell = {.core = 0},
+            .serial_port = tracekit::SerialPort::Usb,   // TinyUSB CDC na USB nativa
             .serial_cleartext = true,
+#ifdef FURUTA_DEBUG_BOOT
+            .debug_log = true,   // esp32s3_debug: etapas do begin(), heap e pilhas no console USB-JTAG
+#endif
+            // Sem recovery: a tabela de partições não tem o ota_0 (o app do acados ocupa 3 MB) e o OTA precisaria de
+            // Wi-Fi com chave. A gravação é pela USB (btp -bootloader ou BOOT/RESET).
+            .recovery = {.enabled = false},
         };
     }
-    btpdev::StorageConfig storage() const override { return {.key = btpdev::KeySource::None}; }
+    // Sem chave (só o link Serial) e sem LittleFS (a tabela de partições não tem a "storage")
+    tracekit::StorageConfig storage() const override {
+        return {.fs = {.partition = ""}, .key = tracekit::KeySource::None};
+    }
 
-    void commands(btpdev::Commands& c) override {
+    void commands(tracekit::Commands& c) override {
         c.module("furuta", "Pêndulo: malha interna e ensaio")
             .add("home", [] { return home(); }, "furuta -home: homing pelos fins de curso (liga o driver)")
             .add("origem", [] { return origem(); }, "furuta -origem: θ1 = 0 aqui, sem homing (limite ±0,5 rad)")
             .add("zera", [] {
                 controle_zera_pendulo();
-                btpdev::printf("θ2 = π (pêndulo parado embaixo)\n");
+                tracekit::printf("θ2 = π (pêndulo parado embaixo)\n");
                 return uint8_t{RESULT_OK};
             }, "furuta -zera: pêndulo parado embaixo, θ2 = π")
             .add("driver", [](uint8_t on) { return driver(on); }, "furuta -driver <0|1>: desliga/liga o DRV8825")
@@ -116,12 +126,6 @@ public:
             .add("bench", [] { return liga(3); }, "furuta -bench: tempo do MPC com a config em uso (planta simulada)")
             .add("sim", [] { return liga(4); },
                  "furuta -sim: ensaio simulado em tempo real (planta da seção [sim]), com telemetria; sem motor")
-            .add("gravar", [] {
-                if (embarcado_ativo()) return err("tem um ensaio rodando");
-                btpdev::printf("reiniciando no modo de gravação: feche a porta e rode pio run -t upload\n");
-                gravacao_reinicia_depois();
-                return uint8_t{RESULT_OK};
-            }, "furuta -gravar: reinicia no modo de gravação (sem BOOT/RESET)")
             .add("calibra", [] {
                 const char* e = ident_calibra();
                 return e ? err(e) : uint8_t{RESULT_OK};
@@ -130,15 +134,15 @@ public:
                 const char* e = ident_roda(l2);
                 return e ? err(e) : uint8_t{RESULT_OK};
             }, "furuta -ident <l2 medido [m]>: oscilação livre com o braço travado -> I2 e mu2 (até ~50 s)");
-        c.module("cfg", "Configuração do controle (chaves do pc/furuta.ini)")
+        c.module("ini", "Configuração do controle (chaves do pc/furuta.ini)")
             .add("set", [](const char* par) { return set(par); },
-                 "cfg -set <secao.chave=valor>: ex. mpc.Np=8; listas com espaço: mpc.Q=10 100 5 1")
-            .add("show", [] { return show(); }, "cfg -show: configuração em uso")
+                 "ini -set <secao.chave=valor>: ex. mpc.Np=8; listas com espaço: mpc.Q=10 100 5 1")
+            .add("show", [] { return show(); }, "ini -show: configuração em uso")
             .add("reset", [] {
                 if (embarcado_ativo()) return err("tem um ensaio rodando");
                 embarcado_config_padrao();
                 return show();
-            }, "cfg -reset: volta ao pc/furuta.ini embutido");
+            }, "ini -reset: volta ao pc/furuta.ini embutido");
         c.module("pinos", "Teste de bancada dos pinos")
             .add("entradas", [] {
                 pinos_entradas();
@@ -154,8 +158,8 @@ public:
             }, "pinos -motor: 1/8 de volta em cada micropasso (só em IDLE)");
     }
 
-    void topics(btpdev::Topics& t) override {
-        controle_ = t.topic("controle", btpdev::OnEvent)
+    void topics(tracekit::Topics& t) override {
+        controle_ = t.topic("controle", tracekit::OnEvent)
                         .f32("t", "s")
                         .f32("theta1", "rad", -kTheta1, kTheta1)
                         .f32("theta2", "rad", -kAng, kAng)   // em [-π, π): 0 = topo
@@ -170,7 +174,7 @@ public:
                         .f32("t_calc", "ms", 0, 20 * kFolga)
                         .u16("estouros")
                         .f32("trim", "rad", -0.1, 0.1)   // trim do zero do θ2 (seção [trim] do furuta.ini)
-                        .fill([this](btpdev::Sample& s) {
+                        .fill([this](tracekit::Sample& s) {
                             telemetria_t tl;
                             taskENTER_CRITICAL(&mux_);
                             tl = tel_;
@@ -188,13 +192,13 @@ public:
                                 .put("estouros", tl.estouros)
                                 .put("trim", tl.trim);
                         });
-        t.topic("sensores", btpdev::Hz(125))   // 8 ms: período inteiro no agendador de 1 ms
+        t.topic("sensores", tracekit::Hz(125))   // 8 ms: período inteiro no agendador de 1 ms
             .f32("theta1", "rad", -kTheta1, kTheta1)
             .f32("theta2", "rad", -kAngHist, kAngHist)     // só no envio: voltas tiradas com histerese (wrap_histerese)
             .f32("theta2_topo", "rad", -kAng, kAng)        // θ2 em [-π, π): 0 = topo
             .f32("dtheta1", "rad/s", -kVel, kVel)
             .f32("dtheta2", "rad/s", -kVel2, kVel2)
-            .fill([](btpdev::Sample& s) {
+            .fill([](tracekit::Sample& s) {
                 leitura_t x;
                 float xs[4];
                 if (embarcado_sim_leitura(xs)) {   // furuta -sim: o que a planta simulada mede
@@ -208,10 +212,10 @@ public:
                     .put("dtheta1", x.dt1)
                     .put("dtheta2", x.dt2);
             });
-        t.topic("temperatura", btpdev::Hz(2))   // termopar do driver (MAX6675; termopar.c): NAN sem leitura
+        t.topic("temperatura", tracekit::Hz(2))   // termopar do driver (MAX6675; termopar.c): NAN sem leitura
             .f32("driver", "°C", 0, 120)
-            .fill([](btpdev::Sample& s) { s.put("driver", termopar_temp()); });
-        t.text("maquina", btpdev::Hz(2), [](btpdev::Text& out) {
+            .fill([](tracekit::Sample& s) { s.put("driver", termopar_temp()); });
+        t.text("maquina", tracekit::Hz(2), [](tracekit::Text& out) {
             estado_t e = controle_estado();
             out.printf("malha %s%s%s | ensaio %s | fim_neg %d fim_pos %d nFAULT %d | encoder %s | limite θ1 %.3f rad | "
                        "driver %.1f °C (%s)",
@@ -239,8 +243,8 @@ private:
     // Também no painel de logs: um comando que passa de 5 s (homing, -inclina, -auto) tem a resposta descartada
     // pelo TraceView (btp::kCommandTimeoutMs), e o log chega de qualquer jeito.
     static uint8_t err(const char* motivo) {
-        btpdev::log(btpdev::LogLevel::Error, "erro: %s", motivo);
-        btpdev::printf("erro: %s\n", motivo);
+        tracekit::log(tracekit::LogLevel::Error, "erro: %s", motivo);
+        tracekit::printf("erro: %s\n", motivo);
         return RESULT_ERROR;
     }
 
@@ -273,14 +277,14 @@ private:
     static uint8_t driver(uint8_t on) {
         if (embarcado_ativo()) return err("tem um ensaio rodando");   // não desliga o driver no meio do controle
         controle_habilita(on != 0U);
-        btpdev::printf("driver %s (refaça o homing)\n", on ? "ligado" : "desligado");
+        tracekit::printf("driver %s (refaça o homing)\n", on ? "ligado" : "desligado");
         return RESULT_OK;
     }
 
     static uint8_t status() {
         leitura_t x;
         controle_leitura(&x);
-        btpdev::printf("malha %s %s | ensaio %s | fim_neg %d fim_pos %d nFAULT %d | encoder %s\n"
+        tracekit::printf("malha %s %s | ensaio %s | fim_neg %d fim_pos %d nFAULT %d | encoder %s\n"
                        "θ1 %.4f θ2 %.4f dθ1 %.3f dθ2 %.3f | meio curso %.4f limite %.4f\n"
                        "driver %.2f °C (termopar: %s)\n",
                        controle_estado_nome(controle_estado()), controle_erro(), embarcado_fase_nome(embarcado_fase()),
@@ -308,7 +312,7 @@ private:
     // Zera o θ2 (pêndulo parado embaixo), homing, calibração embaixo (inclinacao.pontos: 1 = só o zero em θ1 = 0,
     // >= 4 = varredura da mesa), lado do swing-up e start. O lado vem do sinal do offset do topo (ensaio.lado_auto ·
     // sinal(trim.valor)); com lado_auto = 0 ou offset zero, é sorteado (esp_random: RNG de hardware). Fica na config
-    // em uso, como um cfg -set ensaio.lado: o cfg -show mostra o escolhido.
+    // em uso, como um ini -set ensaio.lado: o ini -show mostra o escolhido.
     // O zera é uma leitura só: espera o pêndulo parar (θ2 variando menos de 0,01 rad por 1 s, até 20 s), senão
     // logo depois de um -stop ele pega o pêndulo balançando (14/11: ±6,8°). Pela posição e não pelo dθ2: parado
     // na divisa entre duas contagens do encoder, a leitura alterna 1 LSB e o observador dá picos de ~0,8 rad/s.
@@ -365,7 +369,7 @@ private:
             s_lote_ativo = false;
             return err("não deu para criar a tarefa do lote");
         }
-        btpdev::printf("lote: %d subidas de %d s alternando o lado; acompanhe no log (-stop interrompe)\n", n, dur);
+        tracekit::printf("lote: %d subidas de %d s alternando o lado; acompanhe no log (-stop interrompe)\n", n, dur);
         return RESULT_OK;
     }
 
@@ -424,34 +428,34 @@ private:
     static uint8_t set(const char* par) {
         if (embarcado_ativo()) return err("tem um ensaio rodando");
         if (!embarcado_config(par)) return err("chave desconhecida ou valor inválido (use secao.chave=valor)");
-        btpdev::printf("ok: %s\n", par);
+        tracekit::printf("ok: %s\n", par);
         return RESULT_OK;
     }
 
     static uint8_t show() {
         static char buf[768];
         embarcado_config_texto(buf, sizeof(buf));
-        btpdev::printf("%s\n", buf);
+        tracekit::printf("%s\n", buf);
         return RESULT_OK;
     }
 
-    btpdev::Topic controle_;
+    tracekit::Topic controle_;
     telemetria_t tel_ = {};
     portMUX_TYPE mux_ = portMUX_INITIALIZER_UNLOCKED;
 };
 
 Furuta app;
-BtpDevice device(app);
+TraceKit device(app);
 
 void tarefa_telemetria(void*) { app.publica_telemetria(); }
 
 // Texto do núcleo em C (saida.h): terminal, e os avisos também no painel de logs
-void saida_btp(int aviso, const char* texto) {
+void saida_tracekit(int aviso, const char* texto) {
     if (aviso) {
-        btpdev::log(btpdev::LogLevel::Info, "%s", texto);
-        btpdev::printf("%s\n", texto);
+        tracekit::log(tracekit::LogLevel::Info, "%s", texto);
+        tracekit::printf("%s\n", texto);
     } else {
-        btpdev::printf("%s", texto);
+        tracekit::printf("%s", texto);
     }
 }
 
@@ -514,7 +518,7 @@ extern "C" void app_main(void) {
 #endif
 #ifdef FURUTA_DEBUG_BOOT   // esp32s3_debug: o console (USB-JTAG) fica visível antes de o TinyUSB tomar a USB
     for (int i = 4; i > 0; i--) {
-        ESP_LOGI(TAG, "boot: BTP em %d s", i);
+        ESP_LOGI(TAG, "boot: TraceKit em %d s", i);
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
 #endif
@@ -523,10 +527,10 @@ extern "C" void app_main(void) {
     termopar_init();   // temperatura do driver (MAX6675), tarefa de 4 Hz no núcleo 0
     ESP_LOGI(TAG, "embarcado_init");
     embarcado_init();  // configuração = pc/furuta.ini embutido; tarefa do MPC no núcleo 1
-    saida_registra(saida_btp);
+    saida_registra(saida_tracekit);
     ESP_LOGI(TAG, "device.begin (a USB passa para o TinyUSB)");
-    device.begin();    // falha: a causa fica em device.last_error() (sem USB não há como mostrar)
-    gravacao_init();
-    embarcado_inclinacao_carrega();   // a mesa medida pelo -inclina (NVS: o BTPDevice inicializa no begin)   // toque de 1200 baud -> modo de gravação (pio run -t upload sem os botões)
+    if (device.begin() != ESP_OK)   // sem USB não há como mostrar; no esp32s3_debug sai no console USB-JTAG
+        ESP_LOGE(TAG, "device.begin: %s: %s", device.last_error().module, device.last_error().message);
+    embarcado_inclinacao_carrega();   // a mesa medida pelo -inclina (NVS: a TraceKit inicializa no begin)
     xTaskCreatePinnedToCore(tarefa_telemetria, "telemetria", 4096, nullptr, 4, nullptr, 0);
 }

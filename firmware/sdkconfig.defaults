@@ -3,25 +3,25 @@ CONFIG_FREERTOS_HZ=1000
 
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
 
-# A USB nativa é do BTP (TinyUSB CDC). Logs e console na UART0, que não está ligada a nada: logs desligados
-# (um ESP_LOG bloquearia a tarefa que o chama). Erros da BTPDevice: `btp -errors` no terminal do TraceView.
+# A USB nativa é da TraceKit (TinyUSB CDC). Logs e console na UART0, que não está ligada a nada: logs desligados
+# (um ESP_LOG bloquearia a tarefa que o chama). Erros da TraceKit: `btp -errors` no terminal do TraceView.
 CONFIG_TINYUSB_CDC_ENABLED=y
 CONFIG_TINYUSB_CDC_COUNT=1
 CONFIG_ESP_CONSOLE_UART_DEFAULT=y
 CONFIG_LOG_DEFAULT_LEVEL_NONE=y
 CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y
-CONFIG_BTPDEV_LOG_LEVEL_NONE=y
+CONFIG_TRACEKIT_LOG_LEVEL_NONE=y
 
 # Só o link Serial: sem Wi-Fi, BLE e ESP-NOW
-# CONFIG_BTPDEV_LINK_TCP is not set
-# CONFIG_BTPDEV_LINK_ESPNOW is not set
+# CONFIG_TRACEKIT_LINK_TCP is not set
+# CONFIG_TRACEKIT_LINK_ESPNOW is not set
 
 
-# app_main chama o device.begin() da BTPDevice (o padrão de 3584 B é pouco)
+# app_main: controle_init, embarcado_init (lê o furuta.ini embutido) e device.begin() (o padrão de 3584 B é pouco)
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
 
 # Cache e flash do S3 (N16R8: flash quad): o padrão (I-cache 16 KB, DIO) deixava o MPC 4x mais lento que no ESP32.
-# O controlador em si roda da RAM (components/mpc/linker.lf); isto vale para o resto (libm, BTP).
+# O controlador em si roda da RAM (components/mpc/linker.lf); isto vale para o resto (libm, TraceKit).
 CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
 CONFIG_ESP32S3_INSTRUCTION_CACHE_32KB=y
 CONFIG_ESP32S3_INSTRUCTION_CACHE_LINE_32B=y

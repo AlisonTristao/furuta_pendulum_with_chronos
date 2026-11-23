@@ -1,4 +1,20 @@
 dependencies:
+  BTP:
+    component_hash: 7d3a165fb38f616bdc4f0db769d45376dc435de5418edee728554c7b29aa12b4
+    dependencies: []
+    source:
+      git: https://github.com/AlisonTristao/BTP.git
+      path: .
+      type: git
+    version: 0b759e68cbd1ae2c8d70ee95ae0f09a2522145a6
+  TinyShell:
+    component_hash: 5ab85d365e8d9bff50e8c73c3b98ff8822ebaff7923afa17ce6e1f34dea95600
+    dependencies: []
+    source:
+      git: https://github.com/AlisonTristao/TinyShell.git
+      path: .
+      type: git
+    version: b2f2425bf6fb22113816f10bdc52757bc25773a7
   espressif/esp_tinyusb:
     component_hash: cfb066b239957ebfba5f7a7764e534b3000d3b400fd42d11bedb6ee5e6eaf3c9
     dependencies:
@@ -60,10 +76,12 @@ dependencies:
       type: service
     version: 1.23.1
 direct_dependencies:
+- BTP
+- TinyShell
 - espressif/esp_tinyusb
 - espressif/mdns
 - idf
 - joltwallet/littlefs
-manifest_hash: d21b75031380d1ceffff5d50a7609a785756965628f62dcb351deb7b7e6d8ec9
+manifest_hash: 2268070ad0c935ba9da9a1c463933340615d4bf02cd3bb8b528ee2fdbafa48b1
 target: esp32s3
 version: 2.0.0

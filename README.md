@@ -147,7 +147,7 @@ cd pc && mingw32-make sim_acados.exe analise_planos.exe
 sim_acados.exe furuta.ini saida.csv mpc.solver=acados
 ```
 
-No firmware, `cfg -set mpc.solver=acados` troca o solver (o código gerado entra no build pelo componente
+No firmware, `ini -set mpc.solver=acados` troca o solver (o código gerado entra no build pelo componente
 `firmware/components/acados`).
 
 Resultado na simulação (N6, 16 sementes, 15 s): o acados sobe em 9/16, o CHRONOS em 16/16; quando sobe, os dois
@@ -179,9 +179,10 @@ provisórios.** Para testar a placa montada use `pinos -entradas`, `pinos -i2c` 
 
 ## Clonar e compilar
 
-As bibliotecas de comunicação ([BTPDevice](https://github.com/AlisonTristao/BTPDevice),
-[BTP](https://github.com/AlisonTristao/BTP), [TinyShell](https://github.com/AlisonTristao/TinyShell)) são submódulos
-git, fixados no commit testado com este firmware:
+A comunicação com o TraceView é a [TraceKit](https://github.com/AlisonTristao/TraceKit), submódulo git em
+`firmware/components/TraceKit`, fixado no commit testado com este firmware. Ela traz o
+[BTP](https://github.com/AlisonTristao/BTP) e o [TinyShell](https://github.com/AlisonTristao/TinyShell) pelo IDF
+Component Manager (tags fixas, baixadas no primeiro build):
 
 ```
 git clone --recursive https://github.com/AlisonTristao/furuta_pendulum_with_chronos.git
@@ -205,11 +206,12 @@ pio run -t upload       # grava
 ```
 
 **Para gravar**, segure BOOT, aperte RESET e solte BOOT: a placa entra no modo de gravação. Depois de gravar, o
-esptool reinicia o chip pelo watchdog e o firmware sobe sozinho. A gravação sem os botões (toque de 1200 baud) ainda
-não é confiável.
+esptool reinicia o chip pelo watchdog e o firmware sobe sozinho. Sem os botões: com o firmware rodando e o TraceView
+fechado, o `pio run -t upload` manda `btp -bootloader` (TraceKit) pela porta **furuta** e a placa reinicia no modo de
+gravação da ROM por 30 s. O mesmo comando pode ser dado no terminal do TraceView.
 
 O ambiente `esp32s3_debug` (`pio run -e esp32s3_debug -t upload`) mostra os logs do boot no USB-Serial-JTAG antes
-de a USB passar para o BTP.
+de a USB passar para a TraceKit, com o relatório de inicialização dela (`debug_log`).
 
 ## Operação pelo TraceView
 
@@ -229,9 +231,10 @@ de a USB passar para o BTP.
 | `furuta -bench` | tempo do MPC por etapa, com planta simulada (não usa o motor) |
 | `furuta -ident <l2>` | identificação por oscilação livre → I2, μ2 |
 | `furuta -status` / `-driver <0\|1>` | estado da malha / liga ou desliga o DRV8825 |
-| `cfg -set secao.chave=valor` | muda a configuração até o próximo boot (listas com espaço: `cfg -set mpc.Q=10 100 5 1`) |
-| `cfg -show` / `cfg -reset` | configuração em uso / volta ao `furuta.ini` embutido |
+| `ini -set secao.chave=valor` | muda a configuração até o próximo boot (listas com espaço: `ini -set mpc.Q=10 100 5 1`) |
+| `ini -show` / `ini -reset` | configuração em uso / volta ao `furuta.ini` embutido |
 | `pinos -entradas` / `-i2c` / `-motor` | teste de bancada |
+| `btp -bootloader` | modo de gravação da ROM por 30 s, sem os botões (os comandos `btp` e `cfg` são da TraceKit) |
 
 Sequência típica: `furuta -home`, depois `furuta -dry` para conferir os sinais, depois `furuta -start`.
 
@@ -249,17 +252,17 @@ Sequência típica: `furuta -home`, depois `furuta -dry` para conferir os sinais
 mesmo orçamento de tempo do `furuta -start`. A planta é a do simulador do PC ([comum/planta.c](comum/planta.c), seção
 `[sim]` do `furuta.ini`): encoder de 12 bits, θ1 em passos inteiros, saturações da malha de 1 kHz e
 atraso de um período. O atrito seco do pêndulo vem desligado na ESP (com ele o equilíbrio fica num ciclo limite de
-~±0,24 rad no braço, como no real); `cfg -set sim.tc2=2e-4` liga. Os tópicos `controle` e `sensores` mostram a simulação como se fosse o pêndulo real; o motor
-não se mexe. Para outro ensaio, mude a semente: `cfg -set sim.semente=3`. No fim sai um resumo: tempo de subida,
+~±0,24 rad no braço, como no real); `ini -set sim.tc2=2e-4` liga. Os tópicos `controle` e `sensores` mostram a simulação como se fosse o pêndulo real; o motor
+não se mexe. Para outro ensaio, mude a semente: `ini -set sim.semente=3`. No fim sai um resumo: tempo de subida,
 fração no topo, tempo do MPC e da planta e estouros.
 
 ### Comparar métodos com o bench
 
 ```
 furuta -bench
-cfg -set mpc.discretizacao=rk4
+ini -set mpc.discretizacao=rk4
 furuta -bench
-cfg -set mpc.Np=8
+ini -set mpc.Np=8
 furuta -bench
 ```
 
@@ -306,14 +309,14 @@ comum/                 controlador em C99, compartilhado PC/firmware
   config.c             leitura do .ini
 pc/                    simulador e scripts de análise
 firmware/
-  src/main.cpp         a camada BTP: comandos, tópicos, ligação com o TraceView
-  src/gravacao.cpp     gravação sem botões (em aberto)
+  src/main.cpp         a camada TraceKit: comandos, tópicos, ligação com o TraceView
   components/furuta/   núcleo em C: malha de 1 kHz, motor, encoder, homing, ensaio, bench, ident
   components/mpc/      compila comum/ para o ESP32 (float, -O3, IRAM)
-  extern/              submódulos BTPDevice, BTP, TinyShell
+  components/TraceKit/ submódulo TraceKit (comunicação com o TraceView)
+  extern/acados        submódulo acados
 ```
 
-O núcleo em C não conhece o BTP: imprime por `saida.c`, e o `main.cpp` liga essa saída ao terminal do TraceView.
+O núcleo em C não conhece a TraceKit: imprime por `saida.c`, e o `main.cpp` liga essa saída ao terminal do TraceView.
 Para mexer na comunicação, só se edita o `main.cpp`. Para mexer no controle, só `comum/` e `components/furuta/`.
 
 ## Resultados

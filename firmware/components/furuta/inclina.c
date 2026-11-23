@@ -201,7 +201,7 @@ const char *inclina_roda(bool varredura)
     saida_aviso("inclinação da mesa ≈ %.2f° (o topo verdadeiro anda até %.2f° no curso medido); zero do θ2 "
                  "corrigido em %+.4f rad (%+.2f°)",
                  beta * 180 / PI, var * 180 / PI, -p[2], -p[2] * 180 / PI);
-    saida_aviso("gravado na flash: seno = %.4f, cosseno = %.4f (vale depois do boot; cfg -show mostra); offset do "
+    saida_aviso("gravado na flash: seno = %.4f, cosseno = %.4f (vale depois do boot; ini -show mostra); offset do "
                 "topo (trim.valor) mantido. O motor esquentou: espere esfriar antes do start",
                 p[0], p[1]);
     if (rms > 0.01) saida_aviso("ATENÇÃO: resíduo alto: pêndulo encostando, folga no encoder ou mesa mexendo?");

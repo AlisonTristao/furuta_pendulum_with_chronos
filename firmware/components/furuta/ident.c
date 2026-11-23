@@ -145,7 +145,7 @@ static const char *analisa(int n, double g, double l2, double m2)
     if (I2m <= 0) saida_printf("ATENÇÃO: I2 < 0 -> l2 = %.4f inconsistente com o período (confira a medida)\n", l2);
     saida_printf("para o furuta.ini ([fisico]; m2 = %.5f só escala I2 e mu2):\nl2  = %.5f\nI2  = %.4e\nmu2 = %.4e\n",
                  m2, l2, I2m * m2, mu2m * m2);
-    saida_printf("(nesta sessão: cfg -set fisico.l2=%.5f, cfg -set fisico.I2=%.4e, cfg -set fisico.mu2=%.4e)\n", l2,
+    saida_printf("(nesta sessão: ini -set fisico.l2=%.5f, ini -set fisico.I2=%.4e, ini -set fisico.mu2=%.4e)\n", l2,
                  I2m * m2, mu2m * m2);
     return NULL;
 }

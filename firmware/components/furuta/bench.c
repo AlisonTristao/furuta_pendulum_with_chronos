@@ -1,11 +1,11 @@
-// Benchmark do MPC (furuta -bench): malha fechada simulada no núcleo 1 com a configuração em uso (cfg -set), o
+// Benchmark do MPC (furuta -bench): malha fechada simulada no núcleo 1 com a configuração em uso (ini -set), o
 // mesmo controlador do ensaio (comum/controlador.c: estimador, compensação de atraso, impulso, MPC em float) e a
 // planta em double comandada em θ̈1 com o atraso de um período. Sem o corte de orçamento do ensaio: mede o
 // custo inteiro de cada passo. Não mexe no motor.
 //
 // Imprime o tempo por etapa (perfil do CHRONOS, chronos.h, medido em ciclos da CPU): média e máximo por passo e a
 // fração do passo. Para comparar variantes, troque a configuração e rode de novo, ex.:
-//   cfg -set mpc.discretizacao=rk4   (zoh | rk4 | euler)      cfg -set mpc.Np=10      cfg -set mpc.l_max=3
+//   ini -set mpc.discretizacao=rk4   (zoh | rk4 | euler)      ini -set mpc.Np=10      ini -set mpc.l_max=3
 #include "controlador.h"
 #include "saida.h"
 

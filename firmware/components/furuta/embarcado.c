@@ -27,7 +27,7 @@ void bench_roda(const config *cfg);           // bench.c
 #ifndef MPC_PILHA
 #define MPC_PILHA 12288
 #endif
-static config s_cfg;                        // configuração em uso (cfg -set), copiada no início do ensaio
+static config s_cfg;                        // configuração em uso (ini -set), copiada no início do ensaio
 static ensaio_resultado s_ultimo;           // resultado do último ensaio de controle (furuta -lote)
 static portMUX_TYPE s_mux_res = portMUX_INITIALIZER_UNLOCKED;
 static TaskHandle_t s_tarefa_mpc;
@@ -44,7 +44,7 @@ bool embarcado_config(const char *par)
 }
 
 // Inclinação da mesa medida pelo furuta -inclina, na flash (NVS "furuta"/"incl": seno e cosseno [rad]). Vale por
-// cima do furuta.ini, no boot e no cfg -reset, até a próxima medição.
+// cima do furuta.ini, no boot e no ini -reset, até a próxima medição.
 #define NVS_NS "furuta"
 #define NVS_INCL "incl"
 
@@ -74,7 +74,7 @@ void embarcado_config_padrao(void)
     if (inclinacao_salva(sc)) s_cfg.e.incl_seno = sc[0], s_cfg.e.incl_cosseno = sc[1];
     // furuta -sim sem o atrito seco do pêndulo: com ele o equilíbrio fica num ciclo limite (θ1 ±0,24 rad a ~0,8 Hz,
     // θ2 ±2°), como no real; para ver os gráficos limpos. O sim.exe continua com o do furuta.ini. Volta com
-    // cfg -set sim.tc2=2e-4
+    // ini -set sim.tc2=2e-4
     s_cfg.e.tc2 = 0;
 }
 
@@ -362,7 +362,7 @@ static const char *roda_ensaio(int modo)
     // 70 e poucos °C (14/11). O braço fica solto: o próximo start pede o homing de novo, como já pedia.
     bool desligou = modo == 1 && controle_estado() != EST_OCIOSO && controle_estado() != EST_FALHA;
     if (desligou) controle_habilita(false);
-    if (criado && e->trim) {                      // o próximo ensaio começa do trim aprendido (cfg -reset zera)
+    if (criado && e->trim) {                      // o próximo ensaio começa do trim aprendido (ini -reset zera)
         s_cfg.e.trim_valor = s_ctl.trim;
         saida_aviso("trim do zero do θ2: %+.4f rad (%+.2f°)%s", s_ctl.trim, s_ctl.trim * 180 / PI_D,
                     fabs(s_ctl.trim) >= e->trim_max ? " - no limite trim.max: confira o zero (furuta -calibra)" : "");
