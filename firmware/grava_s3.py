@@ -52,3 +52,4 @@ def _antes_do_upload(source, target, env):
 
 
 env.AddPreAction("upload", _antes_do_upload)  # noqa: F821
+env.AddPreAction("uploadfs", _antes_do_upload)  # noqa: F821  (data/ -> LittleFS: furuta.key, wifi.txt)
