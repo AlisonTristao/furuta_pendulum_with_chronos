@@ -2,13 +2,15 @@
 // nativa (Serial, sem criptografia). O núcleo em C (malha, motor, encoder, MPC) está em components/furuta.
 //
 // Terminal (help lista tudo):
-//   furuta -home | -origem | -zera | -driver <0|1> | -status   malha interna (controle.c)
-//   furuta -start | -dry | -stop | -bench                      ensaio (embarcado.c): controle, a seco, para, benchmark
+//   furuta -origem | -zera | -driver <0|1> | -status           malha interna (controle.c)
+//   furuta -start | -dry | -bench | -sim                       ensaio (embarcado.c): controle, a seco, benchmark, simulado
+//   furuta -stop                                               para o ensaio e interrompe a operação em andamento
+//   Operações (operacao.c: máquina de estados numa tarefa; o comando volta na hora, o andamento sai no log):
+//   furuta -home                                               homing pelos fins de curso
 //   furuta -auto                                               zera + homing + calibração + lado pelo offset + start
+//   furuta -lote <n>, <s>                                      n subidas alternando o lado
 //   furuta -inclina                                            varredura do braço: inclinação da mesa (inclina.c)
-//   furuta -sim                                                ensaio simulado em tempo real, com telemetria (sem motor)
-//   furuta -ident <l2>                                         oscilação livre -> I2, mu2 (ident.c; era o ident.exe)
-//   furuta -calibra                                            zero do θ2 pelo centro da oscilação livre (ident.c)
+//   furuta -calibra | -ident <l2>                              oscilação livre: zero do θ2 | I2, mu2 (ident.c)
 //   ini -set <secao.chave=valor> | -show | -reset             configuração (chaves do pc/furuta.ini; listas com
 //                                                              espaço: ini -set mpc.Q=10 100 5 1). Não é "cfg": esse
 //                                                              módulo é da TraceKit (configurações no NVS)
@@ -18,10 +20,10 @@
 //   controle  a cada período do MPC durante o ensaio (evento): t, θ1, θ2 ([-π, π), 0 = topo), dθ1, dθ2 (estimado), u, a, n_qp, n_it,
 //             t_calc, estouros
 //   sensores  leitura da malha de 1 kHz, até 125 Hz (também fora do ensaio)
-//   maquina   texto: estado da malha, erro, fase do ensaio, chaves, nFAULT, encoder
+//   maquina   texto: operação, estado da malha, erro, fase do ensaio, chaves, nFAULT, encoder
 //
 // Tarefas: comms (prioridade 10) e shell da TraceKit no núcleo 0, abaixo da malha de 1 kHz (configMAX - 2); a
-// telemetria (prioridade 4) também no núcleo 0. O núcleo 1 fica só com o MPC.
+// operação (5) e a telemetria (4) também no núcleo 0. O núcleo 1 fica só com o MPC.
 #include "esp_heap_caps.h"
 #include "esp_rom_sys.h"
 #include <TraceKit.h>
@@ -32,8 +34,7 @@ extern "C" {
 #include "controle.h"
 #include "embarcado.h"
 #include "encoder.h"
-#include "ident.h"
-#include "inclina.h"
+#include "operacao.h"
 #include "pinos.h"
 #include "saida.h"
 #include "stepper.h"
@@ -41,7 +42,6 @@ extern "C" {
 }
 
 #include "esp_log.h"
-#include "esp_random.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -98,49 +98,46 @@ public:
     tracekit::StorageConfig storage() const override { return {.key_file = "furuta.key"}; }
 
     void commands(tracekit::Commands& c) override {
-        c.module("furuta", "Pêndulo: malha interna e ensaio")
-            .add("home", [] { return home(); }, "furuta -home: homing pelos fins de curso (liga o driver)")
+        c.module("furuta", "Pêndulo: malha interna, operações e ensaio")
+            .add("home", [] { return pede(PED_HOME); }, "furuta -home: homing pelos fins de curso (liga o driver)")
+            .add("auto", [] { return pede(PED_AUTO); },
+                 "furuta -auto: zera (pêndulo parado embaixo), homing, zero pela oscilação (inclinacao.pontos), lado "
+                 "do swing-up pelo sinal do offset do topo (ensaio.lado_auto) e start")
+            .add("lote", [](uint8_t n, uint8_t dur) { return pede(PED_LOTE, n, dur); },
+                 "furuta -lote <n>, <s>: n subidas de s segundos alternando o lado (+π, −π, ...); no log, uma linha por "
+                 "subida e o resumo por lado")
+            .add("inclina", [] { return pede(PED_INCLINA); },
+                 "furuta -inclina: varre o braço e mede a inclinação da mesa, gravada na flash (após o homing, pêndulo "
+                 "pendurado; ~1 min: deixe o motor esfriar antes do start)")
+            .add("calibra", [] { return pede(PED_CALIBRA); },
+                 "furuta -calibra: zero do θ2 pelo centro da oscilação livre (solte de 30-60°; até ~50 s)")
+            .add("ident", [](float l2) { return pede(PED_IDENT, l2); },
+                 "furuta -ident <l2 medido [m]>: oscilação livre com o braço travado -> I2 e mu2 (até ~50 s)")
+            .add("stop", [] {
+                operacao_aborta();
+                embarcado_desliga();
+                return uint8_t{RESULT_OK};
+            }, "furuta -stop: para o ensaio e interrompe a operação em andamento")
             .add("origem", [] { return origem(); }, "furuta -origem: θ1 = 0 aqui, sem homing (limite ±0,5 rad)")
             .add("zera", [] {
+                if (operacao_ocupada()) return err("tem uma operação rodando");
                 controle_zera_pendulo();
                 tracekit::printf("θ2 = π (pêndulo parado embaixo)\n");
                 return uint8_t{RESULT_OK};
             }, "furuta -zera: pêndulo parado embaixo, θ2 = π")
             .add("driver", [](uint8_t on) { return driver(on); }, "furuta -driver <0|1>: desliga/liga o DRV8825")
-            .add("status", [] { return status(); }, "furuta -status: estado, chaves, encoder, ensaio")
+            .add("status", [] { return status(); }, "furuta -status: operação, estado, chaves, encoder, ensaio")
             .add("start", [] { return liga(1); }, "furuta -start: controle (após o homing; espera a partida)")
-            .add("auto", [] { return automatico(); },
-                 "furuta -auto: zera (pêndulo parado embaixo), homing, zero pela oscilação (inclinacao.pontos), lado "
-                 "do swing-up pelo sinal do offset do topo (ensaio.lado_auto) e start")
-            .add("lote", [](uint8_t n, uint8_t dur) { return lote(n, dur); },
-                 "furuta -lote <n>, <s>: n subidas de s segundos alternando o lado (+π, −π, ...); no log, uma linha por "
-                 "subida e o resumo por lado. -stop interrompe")
-            .add("inclina", [] { return inclina(true); },
-                 "furuta -inclina: varre o braço e mede a inclinação da mesa, gravada na flash (após o homing, pêndulo "
-                 "pendurado; ~1 min: deixe o motor esfriar antes do start)")
             .add("dry", [] { return liga(2); }, "furuta -dry: a seco (calcula com os sensores, sem motor)")
-            .add("stop", [] {
-                s_lote_aborta = true;
-                embarcado_desliga();
-                return uint8_t{RESULT_OK};
-            }, "furuta -stop: para o ensaio")
             .add("bench", [] { return liga(3); }, "furuta -bench: tempo do MPC com a config em uso (planta simulada)")
             .add("sim", [] { return liga(4); },
-                 "furuta -sim: ensaio simulado em tempo real (planta da seção [sim]), com telemetria; sem motor")
-            .add("calibra", [] {
-                const char* e = ident_calibra();
-                return e ? err(e) : uint8_t{RESULT_OK};
-            }, "furuta -calibra: zero do θ2 pelo centro da oscilação livre (solte de 30-60°; até ~50 s)")
-            .add("ident", [](float l2) {
-                const char* e = ident_roda(l2);
-                return e ? err(e) : uint8_t{RESULT_OK};
-            }, "furuta -ident <l2 medido [m]>: oscilação livre com o braço travado -> I2 e mu2 (até ~50 s)");
+                 "furuta -sim: ensaio simulado em tempo real (planta da seção [sim]), com telemetria; sem motor");
         c.module("ini", "Configuração do controle (chaves do pc/furuta.ini)")
             .add("set", [](const char* par) { return set(par); },
                  "ini -set <secao.chave=valor>: ex. mpc.Np=8; listas com espaço: mpc.Q=10 100 5 1")
             .add("show", [] { return show(); }, "ini -show: configuração em uso")
             .add("reset", [] {
-                if (embarcado_ativo()) return err("tem um ensaio rodando");
+                if (embarcado_ativo() || operacao_ocupada()) return err("tem um ensaio ou operação rodando");
                 embarcado_config_padrao();
                 return show();
             }, "ini -reset: volta ao pc/furuta.ini embutido");
@@ -154,6 +151,7 @@ public:
                 return uint8_t{RESULT_OK};
             }, "pinos -i2c: scan do barramento e encoder detectado")
             .add("motor", [] {
+                if (operacao_ocupada()) return err("tem uma operação rodando");
                 const char* e = pinos_motor();
                 return e ? err(e) : uint8_t{RESULT_OK};
             }, "pinos -motor: 1/8 de volta em cada micropasso (só em IDLE)");
@@ -218,9 +216,9 @@ public:
             .fill([](tracekit::Sample& s) { s.put("driver", termopar_temp()); });
         t.text("maquina", tracekit::Hz(2), [](tracekit::Text& out) {
             estado_t e = controle_estado();
-            out.printf("malha %s%s%s | ensaio %s | fim_neg %d fim_pos %d nFAULT %d | encoder %s | limite θ1 %.3f rad | "
-                       "driver %.1f °C (%s)",
-                       controle_estado_nome(e), controle_erro()[0] ? " - " : "", controle_erro(),
+            out.printf("operação %s | malha %s%s%s | ensaio %s | fim_neg %d fim_pos %d nFAULT %d | encoder %s | "
+                       "limite θ1 %.3f rad | driver %.1f °C (%s)",
+                       operacao_nome(), controle_estado_nome(e), controle_erro()[0] ? " - " : "", controle_erro(),
                        embarcado_fase_nome(embarcado_fase()), controle_fim_neg(), controle_fim_pos(),
                        controle_falha_driver(), encoder_nome(), (double)controle_limite(), (double)termopar_temp(),
                        termopar_estado());
@@ -241,42 +239,32 @@ public:
     }
 
 private:
-    // Também no painel de logs: um comando que passa de 5 s (homing, -inclina, -auto) tem a resposta descartada
-    // pelo TraceView (btp::kCommandTimeoutMs), e o log chega de qualquer jeito.
     static uint8_t err(const char* motivo) {
         tracekit::log(tracekit::LogLevel::Error, "erro: %s", motivo);
         tracekit::printf("erro: %s\n", motivo);
         return RESULT_ERROR;
     }
 
-    static uint8_t curso() {
+    // Operação longa (operacao.c): só o pedido; a tarefa da operação faz o resto e escreve no log
+    static uint8_t pede(op_pedido p, double arg = 0, int dur = 0) {
+        const char* e = operacao_pede(p, arg, dur);
+        if (e) return err(e);
+        tracekit::printf("%s: iniciado; andamento no log (furuta -stop interrompe)\n", operacao_nome());
+        return RESULT_OK;
+    }
+
+    static uint8_t origem() {
+        if (embarcado_ativo() || operacao_ocupada()) return err("tem um ensaio ou operação rodando");
+        controle_origem_aqui();
+        if (controle_estado() != EST_PRONTO) return err(controle_estado_nome(controle_estado()));
         saida_aviso("pronto: meio curso %.4f rad, limite de software ±%.4f rad", (double)controle_meio_curso(),
                     (double)controle_limite());
         return RESULT_OK;
     }
 
-    static uint8_t home() {
-        if (embarcado_ativo()) return err("tem um ensaio rodando");
-        if (!controle_homing()) return err("a malha está rodando");
-        while (controle_estado() == EST_HOMING) vTaskDelay(pdMS_TO_TICKS(20));
-        if (controle_estado() != EST_PRONTO) return err(controle_erro());
-        int32_t perdidos;
-        bool solto;
-        if (controle_desvio_homing(&perdidos, &solto))   // ±2-3 passos é a repetibilidade das chaves
-            saida_aviso("passos perdidos desde o último homing: %+ld (%+.2f°)%s", (long)perdidos,
-                        perdidos / (double)PASSOS_POR_RAD * 180 / 3.14159265358979,
-                        solto ? " - o driver desligou no meio: o braço pode ter sido mexido" : "");
-        return curso();
-    }
-
-    static uint8_t origem() {
-        if (embarcado_ativo()) return err("tem um ensaio rodando");
-        controle_origem_aqui();
-        return controle_estado() == EST_PRONTO ? curso() : err(controle_estado_nome(controle_estado()));
-    }
-
     static uint8_t driver(uint8_t on) {
-        if (embarcado_ativo()) return err("tem um ensaio rodando");   // não desliga o driver no meio do controle
+        // não desliga o driver no meio do controle nem de uma operação (o -stop é que interrompe)
+        if (embarcado_ativo() || operacao_ocupada()) return err("tem um ensaio ou operação rodando");
         controle_habilita(on != 0U);
         tracekit::printf("driver %s (refaça o homing)\n", on ? "ligado" : "desligado");
         return RESULT_OK;
@@ -285,17 +273,20 @@ private:
     static uint8_t status() {
         leitura_t x;
         controle_leitura(&x);
-        tracekit::printf("malha %s %s | ensaio %s | fim_neg %d fim_pos %d nFAULT %d | encoder %s\n"
-                       "θ1 %.4f θ2 %.4f dθ1 %.3f dθ2 %.3f | meio curso %.4f limite %.4f\n"
-                       "driver %.2f °C (termopar: %s)\n",
-                       controle_estado_nome(controle_estado()), controle_erro(), embarcado_fase_nome(embarcado_fase()),
-                       controle_fim_neg(), controle_fim_pos(), controle_falha_driver(), encoder_nome(), (double)x.t1,
-                       (double)x.t2, (double)x.dt1, (double)x.dt2, (double)controle_meio_curso(),
-                       (double)controle_limite(), (double)termopar_temp(), termopar_estado());
+        tracekit::printf("operação %s\n"
+                         "malha %s %s | ensaio %s | fim_neg %d fim_pos %d nFAULT %d | encoder %s\n"
+                         "θ1 %.4f θ2 %.4f dθ1 %.3f dθ2 %.3f | meio curso %.4f limite %.4f\n"
+                         "driver %.2f °C (termopar: %s)\n",
+                         operacao_nome(), controle_estado_nome(controle_estado()), controle_erro(),
+                         embarcado_fase_nome(embarcado_fase()), controle_fim_neg(), controle_fim_pos(),
+                         controle_falha_driver(), encoder_nome(), (double)x.t1, (double)x.t2, (double)x.dt1,
+                         (double)x.dt2, (double)controle_meio_curso(), (double)controle_limite(),
+                         (double)termopar_temp(), termopar_estado());
         return RESULT_OK;
     }
 
     static uint8_t liga(int modo) {
+        if (operacao_ocupada()) return err("tem uma operação rodando (furuta -stop interrompe)");
         const char* e = embarcado_liga(modo);
         if (e) return err(e);
         saida_aviso("%s", modo == 1 ? "controle ligado: esperando a condição de partida"
@@ -305,129 +296,8 @@ private:
         return RESULT_OK;
     }
 
-    static uint8_t inclina(bool varredura) {
-        const char* e = inclina_roda(varredura);
-        return e ? err(e) : RESULT_OK;
-    }
-
-    // Zera o θ2 (pêndulo parado embaixo), homing, calibração embaixo (inclinacao.pontos: 1 = só o zero em θ1 = 0,
-    // >= 4 = varredura da mesa), lado do swing-up e start. O lado vem do sinal do offset do topo (ensaio.lado_auto ·
-    // sinal(trim.valor)); com lado_auto = 0 ou offset zero, é sorteado (esp_random: RNG de hardware). Fica na config
-    // em uso, como um ini -set ensaio.lado: o ini -show mostra o escolhido.
-    // O zera é uma leitura só: espera o pêndulo parar (θ2 variando menos de 0,01 rad por 1 s, até 20 s), senão
-    // logo depois de um -stop ele pega o pêndulo balançando (14/11: ±6,8°). Pela posição e não pelo dθ2: parado
-    // na divisa entre duas contagens do encoder, a leitura alterna 1 LSB e o observador dá picos de ~0,8 rad/s.
-    static void espera_e_zera(const char* quem) {
-        int quieto_ms = 0, espera_ms = 0;
-        float th_min = 0, th_max = 0;
-        for (; quieto_ms < 1000 && espera_ms < 20000; espera_ms += 20) {
-            leitura_t x;
-            controle_leitura(&x);
-            if (quieto_ms == 0) th_min = th_max = x.t2;
-            th_min = std::fmin(th_min, x.t2), th_max = std::fmax(th_max, x.t2);
-            quieto_ms = th_max - th_min < 0.01f ? quieto_ms + 20 : 0;
-            vTaskDelay(pdMS_TO_TICKS(20));
-        }
-        controle_zera_pendulo();
-        saida_aviso("%s: θ2 = π (pêndulo %s embaixo, %.1f s esperando); homing...", quem,
-                    quieto_ms >= 1000 ? "parado" : "AINDA BALANÇANDO", espera_ms * 1e-3);
-    }
-
-    static uint8_t automatico() {
-        if (embarcado_ativo()) return err("tem um ensaio rodando");
-        espera_e_zera("-auto");
-        if (home() != RESULT_OK) return RESULT_ERROR;   // home() já imprimiu o motivo
-        inclinacao_params ip;
-        embarcado_inclinacao_params(&ip);
-        if (ip.pontos > 0 && inclina(false) != RESULT_OK) return RESULT_ERROR;
-        int lado = embarcado_lado_auto();
-        const bool sorteado = lado == 0;
-        if (sorteado) lado = (esp_random() & 1U) ? 1 : -1;
-        if (!embarcado_config(lado > 0 ? "ensaio.lado=1" : "ensaio.lado=-1")) return err("não deu para mudar o lado");
-        const double off = embarcado_offset_topo();
-        saida_aviso("-auto: lado %+d (sobe por %s) %s; offset do topo %+.4f rad (%+.2f°); start", lado,
-                    lado > 0 ? "+π" : "−π", sorteado ? "sorteado" : "pelo sinal do offset (ensaio.lado_auto)", off,
-                    off * 180 / 3.14159265358979);
-        return liga(1);
-    }
-
-    // furuta -lote: série de subidas alternando o lado, numa tarefa própria (a do shell fica livre para o -stop).
-    // Uma vez: espera parar, zera, homing e o zero pela oscilação (inclinacao.pontos). Cada rodada: homing (o driver
-    // desliga no fim de cada ensaio) e o ensaio, que só parte com o pêndulo parado embaixo: no fim da duração ele
-    // cai e a rodada seguinte espera estabilizar. Restaura ensaio.lado e ensaio.duracao no fim.
-    static inline volatile bool s_lote_ativo = false, s_lote_aborta = false;
-    static inline int s_lote_n = 0, s_lote_dur = 0;
-
-    static uint8_t lote(uint8_t n, uint8_t dur) {
-        if (embarcado_ativo() || s_lote_ativo) return err("tem um ensaio ou lote rodando");
-        if (n < 1 || n > 40) return err("n entre 1 e 40");
-        if (dur < 5 || dur > 60) return err("duração entre 5 e 60 s");
-        s_lote_n = n;
-        s_lote_dur = dur;
-        s_lote_aborta = false;
-        s_lote_ativo = true;
-        if (xTaskCreatePinnedToCore(tarefa_lote, "lote", 6144, nullptr, 5, nullptr, 0) != pdPASS) {
-            s_lote_ativo = false;
-            return err("não deu para criar a tarefa do lote");
-        }
-        tracekit::printf("lote: %d subidas de %d s alternando o lado; acompanhe no log (-stop interrompe)\n", n, dur);
-        return RESULT_OK;
-    }
-
-    static void tarefa_lote(void*) {
-        int lado0;
-        double dur0;
-        embarcado_ensaio_atual(&lado0, &dur0);
-        char par[40];
-        snprintf(par, sizeof(par), "ensaio.duracao=%d", s_lote_dur);
-        embarcado_config(par);
-        const int n = s_lote_n;
-        int feitas[2] = {0, 0}, limpas[2] = {0, 0}, quedas[2] = {0, 0}, subiram[2] = {0, 0};
-        double soma_topo[2] = {0, 0};
-        espera_e_zera("lote");
-        bool ok = home() == RESULT_OK;
-        inclinacao_params ip;
-        embarcado_inclinacao_params(&ip);
-        if (ok && ip.pontos > 0) ok = inclina(false) == RESULT_OK;
-        for (int i = 0; ok && i < n && !s_lote_aborta; i++) {
-            const int lado = (i % 2 == 0) ? 1 : -1;
-            embarcado_config(lado > 0 ? "ensaio.lado=1" : "ensaio.lado=-1");
-            if (i > 0 && home() != RESULT_OK) break;
-            if (s_lote_aborta) break;
-            saida_aviso("lote %d/%d: sobe por %s", i + 1, n, lado > 0 ? "+π" : "−π");
-            if (embarcado_liga(1)) break;
-            for (int w = 0; w < 50 && !embarcado_ativo(); w++) vTaskDelay(pdMS_TO_TICKS(20));
-            while (embarcado_ativo()) {
-                if (s_lote_aborta) embarcado_desliga();
-                vTaskDelay(pdMS_TO_TICKS(100));
-            }
-            ensaio_resultado r;
-            if (!embarcado_ultimo_resultado(&r)) continue;
-            const int j = lado > 0 ? 0 : 1;
-            feitas[j]++;
-            quedas[j] += r.quedas;
-            if (r.t_topo >= 0) subiram[j]++, soma_topo[j] += r.t_topo;
-            const bool limpa = r.t_topo >= 0 && r.t_topo < 1.0 && r.quedas == 0;
-            limpas[j] += limpa;
-            saida_aviso("lote %d/%d %s: %s, topo em %.2f s, %d quedas, %d%% no topo, driver %.1f -> %.1f °C (%s)", i + 1,
-                        n, lado > 0 ? "+π" : "−π", limpa ? "LIMPA" : r.partiu ? "ruim" : "não partiu", r.t_topo,
-                        r.quedas, r.pct_topo, r.temp_ini, r.temp_fim, r.motivo);
-        }
-        for (int j = 0; j < 2; j++)
-            saida_aviso("lote, lado %s: %d/%d limpas (topo < 1 s e 0 quedas), topo médio %.2f s, %d quedas no total",
-                        j == 0 ? "+π" : "−π", limpas[j], feitas[j], subiram[j] ? soma_topo[j] / subiram[j] : -1.0,
-                        quedas[j]);
-        snprintf(par, sizeof(par), "ensaio.lado=%d", lado0);
-        embarcado_config(par);
-        snprintf(par, sizeof(par), "ensaio.duracao=%g", dur0);
-        embarcado_config(par);
-        saida_aviso("lote %s", s_lote_aborta ? "interrompido (-stop)" : "terminado");
-        s_lote_ativo = false;
-        vTaskDelete(nullptr);
-    }
-
     static uint8_t set(const char* par) {
-        if (embarcado_ativo()) return err("tem um ensaio rodando");
+        if (embarcado_ativo() || operacao_ocupada()) return err("tem um ensaio ou operação rodando");
         if (!embarcado_config(par)) return err("chave desconhecida ou valor inválido (use secao.chave=valor)");
         tracekit::printf("ok: %s\n", par);
         return RESULT_OK;
@@ -450,10 +320,10 @@ TraceKit device(app);
 
 void tarefa_telemetria(void*) { app.publica_telemetria(); }
 
-// Texto do núcleo em C (saida.h): terminal, e os avisos também no painel de logs
+// Texto do núcleo em C (saida.h): terminal, e os avisos (1) e erros (2) também no painel de logs
 void saida_tracekit(int aviso, const char* texto) {
     if (aviso) {
-        tracekit::log(tracekit::LogLevel::Info, "%s", texto);
+        tracekit::log(aviso == 2 ? tracekit::LogLevel::Error : tracekit::LogLevel::Info, "%s", texto);
         tracekit::printf("%s\n", texto);
     } else {
         tracekit::printf("%s", texto);
@@ -466,7 +336,7 @@ void saida_tracekit(int aviso, const char* texto) {
 // esp32s3_bench: sem BTP/TinyUSB. O boot roda o furuta -bench (mesma tarefa mpc, mesma pilha) com o CHRONOS e
 // com o acados e imprime no console USB-JTAG (pio device monitor). Para medir numa placa solta, sem o TraceView.
 static void saida_console(int aviso, const char* texto) {
-    if (aviso) printf("! %s\n", texto);
+    if (aviso) printf("%s %s\n", aviso == 2 ? "!!" : "!", texto);
     else printf("%s", texto);
     fflush(stdout);
 }
@@ -528,6 +398,7 @@ extern "C" void app_main(void) {
     termopar_init();   // temperatura do driver (MAX6675), tarefa de 4 Hz no núcleo 0
     ESP_LOGI(TAG, "embarcado_init");
     embarcado_init();  // configuração = pc/furuta.ini embutido; tarefa do MPC no núcleo 1
+    operacao_init();   // tarefa das operações longas (home, auto, lote, calibrações) no núcleo 0
     saida_registra(saida_tracekit);
     ESP_LOGI(TAG, "device.begin (a USB passa para o TinyUSB)");
     if (device.begin() != ESP_OK)   // sem USB não há como mostrar; no esp32s3_debug sai no console USB-JTAG

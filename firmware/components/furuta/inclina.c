@@ -29,6 +29,7 @@
 #include "embarcado.h"
 #include "ident.h"
 #include "inclina.h"
+#include "operacao.h"
 #include "saida.h"
 
 #include <math.h>
@@ -51,6 +52,7 @@ static float s_phi[NMAX];
 static const char *espera_mov(double max_s)
 {
     for (int i = 0; controle_movendo(); i++) {
+        if (operacao_abortada()) return "interrompido (-stop)";
         if (i * 0.01 > max_s) return "o movimento do braço não acabou a tempo";
         vTaskDelay(pdMS_TO_TICKS(10));
     }
@@ -74,6 +76,7 @@ static const char *oscila_e_grava(float A, float wn, int ciclos, int n, double *
     double soma = 0;
     TickType_t ultimo = xTaskGetTickCount();
     for (int i = 0; i < n; i++) {
+        if (operacao_abortada()) return "interrompido (-stop)";
         xTaskDelayUntil(&ultimo, pdMS_TO_TICKS((int)(TAM * 1000)));
         leitura_t x;
         controle_leitura(&x);

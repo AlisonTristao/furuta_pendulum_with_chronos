@@ -31,3 +31,11 @@ void saida_aviso(const char *fmt, ...)
     envia(1, fmt, ap);
     va_end(ap);
 }
+
+void saida_erro(const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    envia(2, fmt, ap);
+    va_end(ap);
+}

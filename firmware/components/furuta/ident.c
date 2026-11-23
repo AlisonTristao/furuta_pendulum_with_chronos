@@ -17,6 +17,7 @@
 #include "controle.h"
 #include "embarcado.h"
 #include "ident.h"
+#include "operacao.h"
 #include "saida.h"
 
 #include <math.h>
@@ -168,6 +169,10 @@ static int grava(const char **erro, int *isolto)
     TickType_t ultimo = xTaskGetTickCount();
     while (n < NMAX) {
         xTaskDelayUntil(&ultimo, pdMS_TO_TICKS((int)(TAM * 1000)));
+        if (operacao_abortada()) {
+            *erro = "interrompido (-stop)";
+            break;
+        }
         if (!controle_acel(0.0f)) {               // aceleração 0: braço parado, watchdog alimentado
             *erro = controle_erro()[0] ? controle_erro() : "a malha saiu de READY";
             break;

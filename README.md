@@ -262,6 +262,12 @@ TraceView) atualiza o firmware pelo Wi-Fi.
 
 Sequência típica: `furuta -home`, depois `furuta -dry` para conferir os sinais, depois `furuta -start`.
 
+`-home`, `-auto`, `-lote`, `-inclina`, `-calibra` e `-ident` são **operações** (`operacao.c`: uma máquina de estados
+numa tarefa própria). O comando volta na hora com "iniciado", o andamento e o resultado saem no painel de logs, e o
+terminal fica livre: `furuta -stop` interrompe qualquer uma (desliga o driver se o braço se mexia), `furuta -status` e
+o tópico `maquina` mostram em que etapa ela está. Uma segunda operação, ou `-start`/`-driver`/`ini -set`, é recusada
+enquanto outra roda.
+
 **Tópicos** para plotar (cada campo declara a faixa do eixo: os limites do sistema com 20% de folga, ex. θ1 ±2,16 rad, θ2 ±3,77 rad, a ±360 rad/s²):
 
 | Tópico | Taxa | Campos |
@@ -334,7 +340,7 @@ comum/                 controlador em C99, compartilhado PC/firmware
 pc/                    simulador e scripts de análise
 firmware/
   src/main.cpp         a camada TraceKit: comandos, tópicos, ligação com o TraceView
-  components/furuta/   núcleo em C: malha de 1 kHz, motor, encoder, homing, ensaio, bench, ident
+  components/furuta/   núcleo em C: malha de 1 kHz, motor, encoder, homing, ensaio, bench, ident, operações
   components/mpc/      compila comum/ para o ESP32 (float, -O3, IRAM)
   components/TraceKit/ submódulo TraceKit (comunicação com o TraceView)
   extern/acados        submódulo acados
