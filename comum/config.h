@@ -68,6 +68,9 @@ typedef struct {
     double incl_amplitude;                        /* amplitude nominal (sem atrito) da excitação ressonante [rad] */
     int incl_ciclos;                              /* ciclos da excitação (θ̈1 = A cos(ωn t)) */
     double incl_seno, incl_cosseno;               /* coeficientes medidos [rad] */
+    /* identificação por excitação em malha aberta (seção [excita], furuta -excita; excita.h) */
+    double exc_duracao, exc_amplitude, exc_f_min, exc_f_max, exc_curso;   /* [s], [rad], [Hz], [Hz], [rad] */
+    int exc_componentes;
 } ensaio;
 
 typedef struct {

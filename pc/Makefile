@@ -8,7 +8,7 @@ ifeq ($(OS),Windows_NT)
 LDLIBS += -lwinmm
 endif
 
-COMUM  = $(addprefix ../comum/,estimador.c qlpv_mpc.c modelo.c chronos.c config.c controlador.c planta.c mpc_acados.c)
+COMUM  = $(addprefix ../comum/,excita.c estimador.c qlpv_mpc.c modelo.c chronos.c config.c controlador.c planta.c mpc_acados.c)
 NUCLEO = $(COMUM) periodo.c
 HDRS   = *.h ../comum/*.h
 
@@ -29,6 +29,10 @@ sim_acados.exe: sim.c $(NUCLEO) $(AC_SRC) $(HDRS)
 # análise: plano do CHRONOS x solução do acados no custo do NLP exato, no mesmo estado (analise_planos.c)
 analise_planos.exe: analise_planos.c $(NUCLEO) $(AC_SRC) $(HDRS)
 	$(CC) $(CFLAGS) $(AC_INC) -o $@ analise_planos.c $(NUCLEO) $(AC_SRC) $(AC_LIB) $(LDLIBS)
+
+# teste do furuta -excita na planta simulada (excita_sim.c)
+excita_sim.exe: excita_sim.c $(NUCLEO) $(HDRS)
+	$(CC) $(CFLAGS) -o $@ excita_sim.c $(NUCLEO) $(LDLIBS)
 
 sim.exe: sim.c $(NUCLEO) $(HDRS)
 	$(CC) $(CFLAGS) -o $@ sim.c $(NUCLEO) $(LDLIBS)

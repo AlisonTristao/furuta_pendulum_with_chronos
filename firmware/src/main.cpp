@@ -11,6 +11,7 @@
 //   furuta -lote <n>, <s>                                      n subidas alternando o lado
 //   furuta -inclina                                            varredura do braço: inclinação da mesa (inclina.c)
 //   furuta -calibra | -ident <l2>                              oscilação livre: zero do θ2 | I2, mu2 (ident.c)
+//   furuta -excita <n> | -excita_usa | -excita_grava | -excita_esquece   identificação do [fisico] (excitacao.c)
 //   ini -set <secao.chave=valor> | -show | -reset             configuração (chaves do pc/furuta.ini; listas com
 //                                                              espaço: ini -set mpc.Q=10 100 5 1). Não é "cfg": esse
 //                                                              módulo é da TraceKit (configurações no NVS)
@@ -34,6 +35,7 @@ extern "C" {
 #include "controle.h"
 #include "embarcado.h"
 #include "encoder.h"
+#include "excitacao.h"
 #include "operacao.h"
 #include "pinos.h"
 #include "saida.h"
@@ -113,6 +115,18 @@ public:
                  "furuta -calibra: zero do θ2 pelo centro da oscilação livre (solte de 30-60°; até ~50 s)")
             .add("ident", [](float l2) { return pede(PED_IDENT, l2); },
                  "furuta -ident <l2 medido [m]>: oscilação livre com o braço travado -> I2 e mu2 (até ~50 s)")
+            .add("excita", [](uint8_t n) { return pede(PED_EXCITA, n); },
+                 "furuta -excita <n>: n ensaios do braço em multisseno com o pêndulo pendurado (após o homing; "
+                 "excita.duracao s cada) -> regressão robusta do [fisico]; depois -excita_usa ou -excita_grava")
+            .add("excita_usa", [] { return usa_excita(false); },
+                 "furuta -excita_usa: o [fisico] do último -excita na configuração em uso (até o reset)")
+            .add("excita_grava", [] { return usa_excita(true); },
+                 "furuta -excita_grava: idem e grava na flash (vale no boot, por cima do furuta.ini)")
+            .add("excita_esquece", [] {
+                if (!embarcado_fisico_esquece()) return err("não deu para apagar da flash");
+                tracekit::printf("[fisico] da flash apagado: no próximo boot (ou ini -reset) vale o do furuta.ini\n");
+                return uint8_t{RESULT_OK};
+            }, "furuta -excita_esquece: apaga o [fisico] gravado pelo -excita_grava")
             .add("stop", [] {
                 operacao_aborta();
                 embarcado_desliga();
@@ -254,6 +268,12 @@ private:
         return RESULT_OK;
     }
 
+    static uint8_t usa_excita(bool grava) {
+        const char* e = excitacao_usa(grava);
+        if (e) return err(e);
+        return RESULT_OK;
+    }
+
     static uint8_t origem() {
         if (embarcado_ativo() || operacao_ocupada()) return err("tem um ensaio ou operação rodando");
         controle_origem_aqui();
@@ -305,7 +325,7 @@ private:
     }
 
     static uint8_t show() {
-        static char buf[768];
+        static char buf[1024];
         embarcado_config_texto(buf, sizeof(buf));
         tracekit::printf("%s\n", buf);
         return RESULT_OK;

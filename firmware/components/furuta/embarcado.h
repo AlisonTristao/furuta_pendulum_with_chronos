@@ -54,6 +54,17 @@ typedef struct {
 void embarcado_inclinacao_params(inclinacao_params *p);
 // furuta -auto: lado do swing-up pelo sinal do offset do topo (ensaio.lado_auto · sinal(trim.valor)); 0 = sortear
 // (lado_auto = 0 ou offset zero). embarcado_offset_topo = trim.valor em uso [rad].
+// furuta -excita (excitacao.c): seção [excita] em uso, o [fisico] em uso ({L1, l2, I2, mu2}, m2, g) e a troca dele
+// pelo identificado. _define vale na sessão (como ini -set) e, com grava, também na flash (NVS "furuta"/"fis"),
+// por cima do furuta.ini no boot e no ini -reset até o -excita_esquece. false com ensaio rodando.
+typedef struct {
+    double duracao, amplitude, f_min, f_max, curso;
+    int componentes;
+} excita_cfg;
+void embarcado_excita_cfg(excita_cfg *p);
+void embarcado_fisico(double f[4], double *m2, double *g);
+bool embarcado_fisico_define(const double f[4], bool grava);
+bool embarcado_fisico_esquece(void);   // apaga o da flash (a sessão continua com o que está em uso)
 int embarcado_lado_auto(void);
 double embarcado_offset_topo(void);
 bool embarcado_inclinacao_define(double seno, double cosseno);   // também grava na flash (NVS)

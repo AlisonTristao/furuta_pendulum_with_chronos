@@ -58,20 +58,83 @@ static bool inclinacao_salva(double sc[2])
     return ok;
 }
 
+// [fisico] identificado pelo furuta -excita e gravado (-excita_grava): NVS "furuta"/"fis" = {L1, l2, I2, mu2}.
+#define NVS_FIS "fis"
+
+static bool fisico_salvo(double f[4])
+{
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READONLY, &h) != ESP_OK) return false;
+    size_t n = 4 * sizeof(double);
+    bool ok = nvs_get_blob(h, NVS_FIS, f, &n) == ESP_OK && n == 4 * sizeof(double);
+    nvs_close(h);
+    return ok;
+}
+
+static void fisico_aplica(const double f[4])
+{
+    s_cfg.f.L1 = f[0], s_cfg.f.l2 = f[1], s_cfg.f.I2 = f[2], s_cfg.f.mu2 = f[3];
+}
+
 void embarcado_inclinacao_carrega(void)
 {
-    double sc[2];
-    if (s_ativo || !inclinacao_salva(sc)) return;
-    s_cfg.e.incl_seno = sc[0], s_cfg.e.incl_cosseno = sc[1];
-    saida_aviso("inclinação da mesa da flash (furuta -inclina): seno %+.4f, cosseno %+.4f", sc[0], sc[1]);
+    if (s_ativo) return;
+    double sc[2], f[4];
+    if (inclinacao_salva(sc)) {
+        s_cfg.e.incl_seno = sc[0], s_cfg.e.incl_cosseno = sc[1];
+        saida_aviso("inclinação da mesa da flash (furuta -inclina): seno %+.4f, cosseno %+.4f", sc[0], sc[1]);
+    }
+    if (fisico_salvo(f)) {
+        fisico_aplica(f);
+        saida_aviso("[fisico] da flash (furuta -excita_grava; o do furuta.ini fica por baixo até o -excita_esquece): "
+                    "L1 %.5f, l2 %.5f, I2 %.4e, mu2 %.4e", f[0], f[1], f[2], f[3]);
+    }
+}
+
+void embarcado_excita_cfg(excita_cfg *p)
+{
+    const ensaio *e = &s_cfg.e;
+    *p = (excita_cfg){e->exc_duracao, e->exc_amplitude, e->exc_f_min, e->exc_f_max, e->exc_curso, e->exc_componentes};
+}
+
+void embarcado_fisico(double f[4], double *m2, double *g)
+{
+    f[0] = s_cfg.f.L1, f[1] = s_cfg.f.l2, f[2] = s_cfg.f.I2, f[3] = s_cfg.f.mu2;
+    *m2 = s_cfg.f.m2, *g = s_cfg.f.g;
+}
+
+bool embarcado_fisico_define(const double f[4], bool grava)
+{
+    if (s_ativo) return false;
+    fisico_aplica(f);
+    if (!grava) return true;
+    nvs_handle_t h;
+    bool ok = nvs_open(NVS_NS, NVS_READWRITE, &h) == ESP_OK;
+    if (ok) {
+        ok = nvs_set_blob(h, NVS_FIS, f, 4 * sizeof(double)) == ESP_OK && nvs_commit(h) == ESP_OK;
+        nvs_close(h);
+    }
+    if (!ok) saida_aviso("ATENÇÃO: não deu para gravar o [fisico] na flash (vale só até o reset)");
+    return true;
+}
+
+bool embarcado_fisico_esquece(void)
+{
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) return false;
+    esp_err_t e = nvs_erase_key(h, NVS_FIS);
+    bool ok = (e == ESP_OK || e == ESP_ERR_NVS_NOT_FOUND) && nvs_commit(h) == ESP_OK;
+    nvs_close(h);
+    return ok;
 }
 
 void embarcado_config_padrao(void)
 {
     if (s_ativo) return;
     config_le_texto(furuta_ini, strlen(furuta_ini), &s_cfg);
-    double sc[2];
+    double sc[2], f[4];
     if (inclinacao_salva(sc)) s_cfg.e.incl_seno = sc[0], s_cfg.e.incl_cosseno = sc[1];
+    if (fisico_salvo(f)) fisico_aplica(f);
     // furuta -sim sem o atrito seco do pêndulo: com ele o equilíbrio fica num ciclo limite (θ1 ±0,24 rad a ~0,8 Hz,
     // θ2 ±2°), como no real; para ver os gráficos limpos. O sim.exe continua com o do furuta.ini. Volta com
     // ini -set sim.tc2=2e-4
@@ -88,13 +151,15 @@ static int resumo(const config *c, char *buf, int n)
                     "fisico: L1=%.4f l2=%.4f m2=%.5f I2=%.4e mu2=%.4e\n"
                     "ensaio: Ts=%.3f duracao=%.1f modo=%s lado=%d lado_auto=%d vies=%+.4f comp_atraso_ms=%.0f impulso=%.0f/%.0f estimador=%d\n"
                     "trim: liga=%d tau=%.1f max=%.3f janela=%.3f valor=%+.4f rampa=%.1f\n"
-                    "inclinacao: pontos=%d grava=%.1f amplitude=%.2f ciclos=%d seno=%+.4f cosseno=%+.4f",
+                    "inclinacao: pontos=%d grava=%.1f amplitude=%.2f ciclos=%d seno=%+.4f cosseno=%+.4f\n"
+                    "excita: duracao=%.1f amplitude=%.2f f=[%.2f,%.2f] componentes=%d curso=%.2f",
                     m->solver == MPC_ACADOS ? "acados" : "chronos", m->Np, (double)m->horizonte, modelo_disc_nome(m->discretizacao), (double)m->Q[0], (double)m->Q[1], (double)m->Q[2], (double)m->Q[3],
                     (double)m->Rdu, (double)m->u_min, (double)m->u_max, (double)m->peso_exp, m->l_max,
                     (double)m->theta1_min, (double)m->theta1_max, c->f.L1, c->f.l2, c->f.m2, c->f.I2, c->f.mu2, e->Ts,
                     e->duracao, e->equilibrio ? "equilibrio" : "swingup", e->lado, e->lado_auto, e->subida_vies, e->comp_atraso_ms, e->impulso_a,
                     e->impulso_ms, e->estimador, e->trim, e->trim_tau, e->trim_max, e->trim_janela, e->trim_valor, e->trim_rampa,
-                    e->incl_pontos, e->incl_grava, e->incl_amplitude, e->incl_ciclos, e->incl_seno, e->incl_cosseno);
+                    e->incl_pontos, e->incl_grava, e->incl_amplitude, e->incl_ciclos, e->incl_seno, e->incl_cosseno,
+                    e->exc_duracao, e->exc_amplitude, e->exc_f_min, e->exc_f_max, e->exc_componentes, e->exc_curso);
 }
 
 int embarcado_config_texto(char *buf, int n) { return resumo(&s_cfg, buf, n); }
@@ -307,7 +372,7 @@ static const char *roda_ensaio(int modo)
             criado = true;
             mpc_orcamento(s_ctl.c, relogio_us, ts_ms * 1000LL - FOLGA_US);   /* sem estouro: corta o laço dos rho */
             int perdidas = (int)ulTaskNotifyTake(pdTRUE, 0);                 // amostras perdidas na criação
-            char txt[768];
+            char txt[1024];
             resumo(&cfg, txt, sizeof(txt));       // o que está sendo usado de fato (θ1 do homing)
             temp_ini = termopar_temp();
             saida_aviso("%s ligado (%d amostras na criação), driver %.1f °C\n%s", modo == 1 ? "controle" : "a seco",
@@ -434,7 +499,7 @@ static void roda_sim(void)
     }
     int ts_ms = (int)lround(e->Ts * 1e3);
     mpc_orcamento(s_ctl.c, relogio_us, ts_ms * 1000LL - FOLGA_US - SIM_PLANTA_US);
-    char txt[768];
+    char txt[1024];
     resumo(&cfg, txt, sizeof(txt));
     saida_aviso("sim ligado: planta simulada (seção [sim]: atrito seco %g, encoder %d bits, semente %d), %.0f s\n%s",
                 e->tc2, e->bits_enc, e->semente, e->duracao, txt);

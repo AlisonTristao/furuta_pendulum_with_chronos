@@ -1,5 +1,6 @@
 #include "config.h"
 #include "controle.h"
+#include "excita.h"
 #include "encoder.h"
 #include "homing.h"
 #include "stepper.h"
@@ -29,8 +30,13 @@ static volatile bool s_ped_homing, s_ped_origem, s_ped_zera, s_ped_desloca;
 static volatile float s_desloca;
 static volatile int s_ped_hab = -1;
 // movimentos feitos pela própria malha (a 1 kHz, sem o atraso de uma tarefa comandando aceleração): 1 = ir até
-// s_mov_alvo com perfil trapezoidal, 2 = excitação θ̈1 = A cos(w t) por N ciclos (termina parado no mesmo lugar)
+// s_mov_alvo com perfil trapezoidal, 2 = excitação θ̈1 = A cos(w t) por N ciclos (termina parado no mesmo lugar),
+// 3 = multisseno de velocidade (excita.h) gravando θ2 e a velocidade comandada a cada s_grava_dec ms
 static volatile int s_ped_mov = 0;
+static const excita_sinal *volatile s_sinal;
+static float *s_grava_t2, *s_grava_v;
+static int s_grava_max, s_grava_dec;
+static volatile int s_gravadas;
 static volatile float s_mov_alvo, s_mov_A, s_mov_w;
 static volatile int s_mov_ciclos;
 static volatile bool s_movendo = false;
@@ -116,6 +122,15 @@ static float malha_movimento(float theta1, float dt)
             v = 0.0f;
             fim_mov();
         }
+    } else if (s_mov == 3) {
+        const excita_sinal *si = s_sinal;
+        float t = (float)(++s_mov_k) * dt;
+        if (t < si->T) {
+            v = excita_v(si, t);
+        } else {
+            v = 0.0f;
+            fim_mov();
+        }
     } else {
         float t = (float)(++s_mov_k) * dt, w = s_mov_w;
         if (t < (float)s_mov_ciclos * 6.28318530718f / w) {
@@ -184,6 +199,7 @@ static void processa_pedidos(int32_t passos)
             s_mov = s_ped_mov;
             s_mov_k = 0;
             s_movendo = true;
+            s_gravadas = 0;
         }
         s_ped_mov = 0;
     }
@@ -327,6 +343,12 @@ static void tarefa(void *arg)
         stepper_velocidade(s_v);
 
         leitura_t x = {theta1, encoder_angulo(), s_v, encoder_velocidade()};
+        // excitação (mov 3): grava θ2 lido neste ms e a velocidade que sai agora, sem o atraso de uma tarefa
+        if (s_mov == 3 && s_mov_k % s_grava_dec == 0 && s_gravadas < s_grava_max) {
+            s_grava_t2[s_gravadas] = x.t2;
+            s_grava_v[s_gravadas] = x.dt1;
+            s_gravadas++;
+        }
         taskENTER_CRITICAL(&s_mux);
         s_leitura = x;
         taskEXIT_CRITICAL(&s_mux);
@@ -419,6 +441,17 @@ bool controle_excita(float A, float w, int ciclos)
     s_mov_ciclos = ciclos;
     return pede_mov(2);
 }
+
+bool controle_excita_sinal(const excita_sinal *s, float *t2, float *v, int nmax, int dec_ms)
+{
+    if (!s || !t2 || !v || nmax < 1 || dec_ms < 1) return false;
+    s_sinal = s;
+    s_grava_t2 = t2, s_grava_v = v, s_grava_max = nmax, s_grava_dec = dec_ms;
+    s_gravadas = 0;
+    return pede_mov(3);
+}
+
+int controle_gravadas(void) { return s_gravadas; }
 
 bool controle_movendo(void) { return s_movendo; }
 

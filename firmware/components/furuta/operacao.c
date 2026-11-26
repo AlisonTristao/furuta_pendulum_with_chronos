@@ -2,12 +2,12 @@
  *
  * O comando do terminal só grava o pedido e acorda a tarefa; ela anda de estado em estado a cada TICK_MS até voltar a
  * OP_LIVRE. Os estados que esperam a malha (parar, homing, ensaio) são consultados a cada tick; os que já são uma
- * rotina inteira (inclina_roda, ident_roda, ident_calibra) rodam de uma vez e olham operacao_abortada() nos laços.
+ * rotina inteira (inclina_roda, ident_roda, ident_calibra, excitacao_roda) rodam de uma vez e olham operacao_abortada() nos laços.
  *
  *   home     HOMING
  *   auto     ESPERA_PARAR -> HOMING -> ZERO (se inclinacao.pontos > 0) -> PARTIDA
  *   lote     ESPERA_PARAR -> HOMING -> ZERO -> [PARTIDA -> ENSAIO -> HOMING]* n
- *   inclina  INCLINA          calibra  CALIBRA          ident  IDENT
+ *   inclina  INCLINA          calibra  CALIBRA          ident  IDENT          excita  EXCITA
  *
  * O -auto termina no PARTIDA: o ensaio segue no embarcado.c (núcleo 1), parado pelo -stop como sempre. O lote espera
  * cada ensaio (ENSAIO) e só parte com o pêndulo parado embaixo (a condição de partida do próprio ensaio).
@@ -18,6 +18,7 @@
 
 #include "controle.h"
 #include "embarcado.h"
+#include "excitacao.h"
 #include "ident.h"
 #include "inclina.h"
 #include "saida.h"
@@ -67,6 +68,7 @@ const char *operacao_pedido_nome(op_pedido p)
         case PED_CALIBRA: return "calibra";
         case PED_IDENT: return "ident";
         case PED_LOTE: return "lote";
+        case PED_EXCITA: return "excita";
     }
     return "?";
 }
@@ -81,6 +83,7 @@ static const char *nome_estado(op_estado e)
         case OP_INCLINA: return "varredura da mesa";
         case OP_CALIBRA: return "oscilação livre (zero)";
         case OP_IDENT: return "oscilação livre (ident)";
+        case OP_EXCITA: return "excitação (identificação)";
         case OP_PARTIDA: return "partida";
         case OP_ENSAIO: return "ensaio";
     }
@@ -113,6 +116,7 @@ const char *operacao_pede(op_pedido p, double arg, int dur)
     if (p == PED_IDENT && !(arg > 0.01 && arg < 1)) return "informe o l2 medido em metros (ex.: furuta -ident 0.085)";
     if (p == PED_LOTE && (arg < 1 || arg > LOTE_MAX)) return "n entre 1 e 40";
     if (p == PED_LOTE && (dur < 5 || dur > 60)) return "duração entre 5 e 60 s";
+    if (p == PED_EXCITA && (arg < 1 || arg > 20)) return "n entre 1 e 20 (ex.: furuta -excita 5)";
     if (embarcado_ativo()) return "tem um ensaio rodando (furuta -stop)";
     bool aceito = false;
     taskENTER_CRITICAL(&s_mux);
@@ -278,6 +282,10 @@ static op_estado passo(op_estado e, const char **erro)
             *erro = ident_roda(s_arg);
             return OP_LIVRE;
 
+        case OP_EXCITA:
+            *erro = excitacao_roda((int)s_arg);
+            return OP_LIVRE;
+
         case OP_PARTIDA:
             *erro = partida();
             return s_ped == PED_LOTE ? OP_ENSAIO : OP_LIVRE;
@@ -302,6 +310,7 @@ static op_estado primeiro_estado(op_pedido p)
         case PED_INCLINA: return OP_INCLINA;
         case PED_CALIBRA: return OP_CALIBRA;
         case PED_IDENT: return OP_IDENT;
+        case PED_EXCITA: return OP_EXCITA;
     }
     return OP_LIVRE;
 }
@@ -310,7 +319,7 @@ static op_estado primeiro_estado(op_pedido p)
 static void limpa(op_estado e)
 {
     if (embarcado_ativo()) embarcado_desliga();
-    if (e == OP_HOMING || e == OP_ZERO || e == OP_INCLINA) controle_habilita(false);
+    if (e == OP_HOMING || e == OP_ZERO || e == OP_INCLINA || e == OP_EXCITA) controle_habilita(false);
 }
 
 static void tarefa(void *arg)

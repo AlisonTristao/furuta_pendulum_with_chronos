@@ -5,6 +5,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "excita.h"
+
 typedef enum { EST_OCIOSO, EST_HOMING, EST_PRONTO, EST_RODANDO, EST_FALHA } estado_t;
 
 typedef struct {
@@ -30,6 +32,10 @@ bool controle_vai(float alvo);                 // até theta1 = alvo, perfil tra
 // θ̈1 = A cos(w t) por `ciclos` ciclos (v = A/w sin(w t)): na frequência do pêndulo a oscilação dele cresce a cada
 // ciclo; o braço anda até 2A/w² e volta parado ao mesmo lugar
 bool controle_excita(float A, float w, int ciclos);
+// furuta -excita: velocidade do braço = multisseno (excita.h, avaliado a cada ms) até s->T; grava θ2 e a
+// velocidade comandada a cada dec_ms em t2/v (até nmax). O sinal e os vetores precisam durar até o fim.
+bool controle_excita_sinal(const excita_sinal *s, float *t2, float *v, int nmax, int dec_ms);
+int controle_gravadas(void);       // amostras gravadas pela última excitação
 bool controle_movendo(void);
 // Repouso: true corta a corrente do motor (EN do DRV8825) sem perder a posição do indexador nem os passos contados;
 // false religa. Só vale em READY/RUN; o braço fica solto enquanto isso (empurrado à mão, o θ1 contado erra).

@@ -47,6 +47,12 @@ static void padroes(config *c)
     e.incl_grava = 5;
     e.incl_amplitude = 1.0;
     e.incl_ciclos = 3;
+    e.exc_duracao = 10;
+    e.exc_amplitude = 0.8;
+    e.exc_f_min = 0.5;
+    e.exc_f_max = 3;
+    e.exc_curso = 0.8;
+    e.exc_componentes = 10;
     c->e = e;
 }
 
@@ -154,6 +160,10 @@ static int aplica(config *c, const char *sec, const char *k, const char *v)
     NUM("inclinacao", "amplitude", c->e.incl_amplitude)
     INT("inclinacao", "ciclos", c->e.incl_ciclos) NUM("inclinacao", "seno", c->e.incl_seno)
     NUM("inclinacao", "cosseno", c->e.incl_cosseno)
+
+    NUM("excita", "duracao", c->e.exc_duracao) NUM("excita", "amplitude", c->e.exc_amplitude)
+    NUM("excita", "f_min", c->e.exc_f_min) NUM("excita", "f_max", c->e.exc_f_max)
+    NUM("excita", "curso", c->e.exc_curso) INT("excita", "componentes", c->e.exc_componentes)
 
     NUM("sim", "t_disturbio", c->e.t_disturbio) NUM("sim", "u_disturbio", c->e.u_disturbio)
     NUM("sim", "dur_disturbio", c->e.dur_disturbio) NUM("sim", "tc2", c->e.tc2) NUM("sim", "offset_th2", c->e.offset_th2)
