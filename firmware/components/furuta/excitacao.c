@@ -1,6 +1,6 @@
 /* Identificação do pêndulo por excitação em malha aberta: furuta -excita <n> (excitacao.h).
  *
- * Depois do homing, com o pêndulo pendurado: o braço vai ao meio e, n vezes, segue um multisseno de velocidade
+ * Com o pêndulo pendurado (o -excita faz o homing antes se a malha não estiver em READY): o braço vai ao meio e, n vezes, segue um multisseno de velocidade
  * projetado com o modelo em uso (comum/excita.c: componentes de excita.f_min a f_max Hz, fases sorteadas por
  * ensaio, escala pelo primeiro limite entre o pêndulo em excita.amplitude, o braço em excita.curso, θ̈1 em A_LIM e
  * dθ1 em V_LIM). A malha de 1 kHz gera o sinal e grava θ2 e a velocidade comandada a cada 10 ms (sem o atraso de
@@ -65,7 +65,7 @@ static double rel(double d, double v) { return v != 0 ? fabs(d / v) : 1e9; }
 const char *excitacao_roda(int n)
 {
     if (embarcado_ativo()) return "tem um ensaio rodando";
-    if (controle_estado() != EST_PRONTO) return "faça o homing antes (furuta -home), com o pêndulo pendurado";
+    if (controle_estado() != EST_PRONTO) return "a malha não está em READY depois do homing";
     if (n < 1 || n > EXC_ENSAIOS_MAX) return "n entre 1 e 20";
     if (!s_mem) s_mem = heap_caps_malloc(sizeof(memoria), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!s_mem) return "sem memória (PSRAM) para a gravação";

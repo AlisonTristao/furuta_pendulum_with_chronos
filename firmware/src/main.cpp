@@ -116,7 +116,7 @@ public:
             .add("ident", [](float l2) { return pede(PED_IDENT, l2); },
                  "furuta -ident <l2 medido [m]>: oscilação livre com o braço travado -> I2 e mu2 (até ~50 s)")
             .add("excita", [](uint8_t n) { return pede(PED_EXCITA, n); },
-                 "furuta -excita <n>: n ensaios do braço em multisseno com o pêndulo pendurado (após o homing; "
+                 "furuta -excita <n>: n ensaios do braço em multisseno com o pêndulo pendurado (faz o homing se precisar; "
                  "excita.duracao s cada) -> regressão robusta do [fisico]; depois -excita_usa ou -excita_grava")
             .add("excita_usa", [] { return usa_excita(false); },
                  "furuta -excita_usa: o [fisico] do último -excita na configuração em uso (até o reset)")

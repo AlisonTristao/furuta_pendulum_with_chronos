@@ -40,6 +40,9 @@ static volatile int s_gravadas;
 static volatile float s_mov_alvo, s_mov_A, s_mov_w;
 static volatile int s_mov_ciclos;
 static volatile bool s_movendo = false;
+// a malha aceitou o último pedido de movimento (s_movendo sozinho não basta: um movimento que já começa no alvo, como
+// o vai(0) logo depois do homing, que para a ±1 passo do centro, acaba no mesmo ms em que foi aceito)
+static volatile bool s_mov_aceito = false;
 // Repouso com o motor solto (controle_solta_braco): corta a corrente pelo EN do DRV8825, que guarda a posição do
 // indexador (religando, o rotor volta ao mesmo micropasso). Só em READY/RUN; nunca religa um driver desligado de
 // verdade (controle_habilita, falha).
@@ -201,6 +204,7 @@ static void processa_pedidos(int32_t passos)
             s_movendo = true;
             s_gravadas = 0;
         }
+        s_mov_aceito = s_movendo;
         s_ped_mov = 0;
     }
     if (s_ped_homing) {
@@ -422,9 +426,10 @@ bool controle_acel(float a)
 static bool pede_mov(int tipo)
 {
     if (s_estado != EST_PRONTO) return false;
+    s_mov_aceito = false;
     s_ped_mov = tipo;
     while (s_ped_mov) vTaskDelay(1);      // a malha aceita (ou recusa) no próximo ms
-    return s_movendo;
+    return s_mov_aceito;
 }
 
 bool controle_vai(float alvo)

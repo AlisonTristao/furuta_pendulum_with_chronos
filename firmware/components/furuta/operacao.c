@@ -7,7 +7,8 @@
  *   home     HOMING
  *   auto     ESPERA_PARAR -> HOMING -> ZERO (se inclinacao.pontos > 0) -> PARTIDA
  *   lote     ESPERA_PARAR -> HOMING -> ZERO -> [PARTIDA -> ENSAIO -> HOMING]* n
- *   inclina  INCLINA          calibra  CALIBRA          ident  IDENT          excita  EXCITA
+ *   inclina  INCLINA          calibra  CALIBRA          ident  IDENT
+ *   excita   [HOMING ->] EXCITA (o homing só se a malha não estiver em READY: o driver desliga 10 s parado)
  *
  * O -auto termina no PARTIDA: o ensaio segue no embarcado.c (núcleo 1), parado pelo -stop como sempre. O lote espera
  * cada ensaio (ENSAIO) e só parte com o pêndulo parado embaixo (a condição de partida do próprio ensaio).
@@ -263,6 +264,7 @@ static op_estado passo(op_estado e, const char **erro)
                             perdidos / (double)PASSOS_POR_RAD * 180 / PI,
                             solto ? " - o driver desligou no meio: o braço pode ter sido mexido" : "");
             curso();
+            if (s_ped == PED_EXCITA) return OP_EXCITA;
             return s_ped == PED_HOME ? OP_LIVRE : depois_do_homing();
         }
 
@@ -310,7 +312,7 @@ static op_estado primeiro_estado(op_pedido p)
         case PED_INCLINA: return OP_INCLINA;
         case PED_CALIBRA: return OP_CALIBRA;
         case PED_IDENT: return OP_IDENT;
-        case PED_EXCITA: return OP_EXCITA;
+        case PED_EXCITA: return controle_estado() == EST_PRONTO ? OP_EXCITA : OP_HOMING;
     }
     return OP_LIVRE;
 }
