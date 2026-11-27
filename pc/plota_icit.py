@@ -1,7 +1,7 @@
 """Figuras de um ensaio real (o .mat do baixa_ensaio.py) no template das Figs. 2 e 3 do artigo ICIT 27
 (qlpv_nn_furuta/analise/graficos/cenario_icit.py).
 
-    python pc/plota_icit.py ensaios/<ensaio>.mat [--saida prefixo] [--coluna] [--t0 0] [--t1 30]
+    python pc/plota_icit.py ensaios/<ensaio>.mat [--saida prefixo] [--coluna] [--t0 0] [--t1 30] [--ref_step 15]
 
 Fig. 2: θ1, θ2 e u (a série lenta, como o controle vê: θ2 = 0 no topo); pontilhado vertical = MPC ligado. Fig. 3: tempo de cálculo do MPC por período e
 QPs / iterações por período (o ensaio não tem ‖P_k‖). Saída padrão: <ensaio>_fig2.png/.pdf e _fig3.png/.pdf.
@@ -24,6 +24,7 @@ ap.add_argument('--saida', default=None)
 ap.add_argument('--coluna', action='store_true', help='tamanho final de uma coluna IEEE (3,5 pol), fonte 7 pt')
 ap.add_argument('--t0', type=float, default=None)
 ap.add_argument('--t1', type=float, default=None)
+ap.add_argument('--ref_step', type=float, default=None, help='instante [s] do degrau de referência (pontilhado)')
 args = ap.parse_args()
 prefixo = args.saida or os.path.splitext(args.mat)[0]
 
@@ -77,8 +78,9 @@ t_mpc = t[liga[0]] if len(liga) else None
 
 
 def eventos(a):
-    if t_mpc is not None and t0 <= t_mpc <= t1:
-        a.axvline(t_mpc, color='0.4', ls=':', lw=1 * E)
+    for te in (t_mpc, args.ref_step):
+        if te is not None and t0 <= te <= t1:
+            a.axvline(te, color='0.4', ls=':', lw=1 * E)
 
 
 fig, ax = plt.subplots(3, 1, figsize=TAM['fig2'], sharex=True)
@@ -98,6 +100,9 @@ for lim in U_LIM:
 if t_mpc is not None and t0 <= t_mpc <= t1:
     y_txt = ax[2].get_ylim()[0] + 0.85 * np.diff(ax[2].get_ylim())[0]     # no alto do painel de u: livre
     ax[2].text(t_mpc + 0.2, y_txt, 'MPC on', fontsize=TAM['texto'])
+if args.ref_step is not None and t0 <= args.ref_step <= t1:
+    y_txt = ax[2].get_ylim()[0] + 0.85 * np.diff(ax[2].get_ylim())[0]
+    ax[2].text(args.ref_step + 0.2, y_txt, 'Reference step', fontsize=TAM['texto'])
 for a in ax:
     eventos(a)
 ax[2].set_xlim(t0, t1); ax[2].set_xlabel('Time [s]')
