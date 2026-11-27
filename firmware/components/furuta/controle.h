@@ -50,7 +50,6 @@ void controle_zera_pendulo(void);  // pêndulo parado embaixo: theta2 = pi
 void controle_desloca_pendulo(float delta);   // theta2 += delta (zero pela média, embarcado.c)
 void controle_habilita(bool ligado);
 float controle_meio_curso(void);
-void controle_avanco(float lead_s, float a_max);   // ensaio.lead_braco_ms [s], lead_a_max: só em RODANDO
 float controle_limite(void);       // limite de software de |theta1|
 
 // Controle embarcado: a cada periodo_ms a malha guarda a leitura daquele instante e notifica `tarefa`
