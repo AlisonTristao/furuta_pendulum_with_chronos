@@ -78,17 +78,28 @@ ANSI = re.compile(r"\[[0-9;]*m")
 
 class Transcricao:
     """As respostas que o TraceView gravou (run_terminal_script), no lugar da placa: comando(linha) devolve a resposta
-    gravada para aquela linha."""
+    gravada para aquela linha. Num link lento (BLE) a resposta de um comando pode acabar depois do tempo de espera e
+    cair na seção do comando seguinte: os blocos do -dump são procurados no fluxo inteiro (as seções emendadas, sem
+    as linhas ###), pelo cabeçalho; o CRC confere."""
 
     def __init__(self, arquivos):
-        self.resp = {}
+        self.resp, fluxo = {}, ""
         for arq in arquivos:
             with open(arq, encoding="utf-8", errors="replace") as f:
-                partes = re.split(r"(?m)^### (.*)\n", f.read())
-            for linha, txt in zip(partes[1::2], partes[2::2]):
-                self.resp[linha.strip()] = limpa(txt)
+                txt = f.read()
+            partes = re.split(r"(?m)^### (.*)\n", txt)
+            for linha, resp in zip(partes[1::2], partes[2::2]):
+                self.resp[linha.strip()] = limpa(resp)
+            # o TraceView fecha cada seção com "\n": tirar junto com o cabeçalho emenda uma linha cortada no meio
+            fluxo += re.sub(r"\n### [^\n]*\n", "", "\n" + txt)
+        self.fluxo = limpa(fluxo)
 
     def comando(self, linha, fim, espera=3.0):
+        m = re.match(r"furuta -dump (\d+), (\d+)$", linha)
+        if m:
+            b = re.search(rf"(?m)^B {m[1]} {m[2]} \d+ [0-9a-f]{{8}}\n[A-Za-z0-9+/=]*\n", self.fluxo)
+            if b:
+                return b[0]
         if linha not in self.resp:
             sys.exit(f"a transcrição não tem a resposta de {linha!r}")
         return self.resp[linha]
@@ -163,6 +174,7 @@ def main():
     ap.add_argument("alvo", nargs="?", default="furuta.local", help="furuta.local (TCP) ou COMx")
     ap.add_argument("-o", "--saida", help="arquivo .mat (padrão: pc/ensaios/swingup_<data>.mat)")
     ap.add_argument("--chave", help="arquivo de chave do TCP (padrão firmware/data/furuta.key)")
+    ap.add_argument("--sem-rapida", action="store_true", help="só a série lenta (link lento: BLE)")
     ap.add_argument("--comandos", metavar="INFO",
                     help="lê a resposta do furuta -grava_info gravada pelo TraceView e imprime a lista JSON dos -dump")
     ap.add_argument("--transcricao", metavar="ARQS",
@@ -172,6 +184,8 @@ def main():
 
     if a.comandos:
         info = le_info(Transcricao([a.comandos]).comando("furuta -grava_info", None))
+        if a.sem_rapida:
+            info["n_rapida"] = 0
         print(json.dumps(comandos_dump(info)))
         return
     placa = Transcricao(a.transcricao.split(",")) if a.transcricao else Placa(a.alvo, a.chave)
@@ -183,7 +197,7 @@ def main():
               f"{info['Ts'] * 1e3:.0f} ms)")
         if info["n_lenta"] == 0:
             sys.exit("nada gravado: rode um ensaio primeiro")
-        rap = baixa_serie(placa, 0, info["n_rapida"], len(info["campos_rapida"])) if info["n_rapida"] else None
+        rap = baixa_serie(placa, 0, info["n_rapida"], len(info["campos_rapida"])) if info["n_rapida"] and not a.sem_rapida else None
         len_ = baixa_serie(placa, 1, info["n_lenta"], len(info["campos_lenta"]))
     finally:
         placa.fecha()
