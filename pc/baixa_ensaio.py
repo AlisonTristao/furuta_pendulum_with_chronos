@@ -55,12 +55,21 @@ class Placa:
             for tipo, obj, carga in self.s.frames(0.05):
                 if tipo == btp_term.TYPE_TERMINAL and obj == btp_term.TERMINAL_OUT:
                     txt += carga.decode("utf-8", "replace")
+            txt = limpa(txt)
             if fim(txt):
                 return txt
         return txt
 
     def fecha(self):
         self.link.close()
+
+
+ANSI = re.compile(r"\[[0-9;]*m")
+
+
+def limpa(txt):
+    """O terminal da TraceKit colore e prefixa as linhas de log com "! ": tira os dois."""
+    return re.sub(r"(?m)^! ", "", ANSI.sub("", txt).replace("\r\n", "\n"))
 
 
 def le_info(txt):
@@ -93,7 +102,7 @@ def baixa_serie(placa, serie, n, campos):
     t_ini = time.monotonic()
     while i0 < n:
         for tentativa in range(4):
-            txt = placa.comando(f"furuta -dump {serie} {i0}", lambda t: BLOCO.search(t) or "erro" in t)
+            txt = placa.comando(f"furuta -dump {serie}, {i0}", lambda t: BLOCO.search(t) or "erro" in t)
             m = BLOCO.search(txt)
             if m and int(m[1]) == serie and int(m[2]) == i0:
                 bloco = base64.b64decode(m[5])
