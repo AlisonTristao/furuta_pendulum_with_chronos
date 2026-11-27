@@ -132,7 +132,11 @@ double controlador_passo(controlador *k, double x[4], double t, mpc_info *in)
         k->capturou = k->subiu = 1;
     }
     /* modo repouso (controlador.h) */
-    if (e->repouso && k->capturou && !k->imp_ativo && e->banda_th2 > 0 && e->banda_dth2 > 0) {
+    /* degrau de θ1 (ensaio.t_degrau): o repouso para o braço e não corrige, então o degrau não aconteceria. Depois do
+     * degrau o repouso fica barrado até θ1 chegar na nova referência (0,05 rad), no máximo 10 s. */
+    int indo_ao_degrau = t >= e->t_degrau && t < e->t_degrau + 10 && fabs(x[0] - ref[0]) > 0.05;
+    if (indo_ao_degrau) k->repousando = 0;
+    if (e->repouso && !indo_ao_degrau && k->capturou && !k->imp_ativo && e->banda_th2 > 0 && e->banda_dth2 > 0) {
         if (k->repousando)
             k->repousando = fabs(x[1]) < 1.5 * e->banda_th2 && fabs(x[3]) < 2 * e->banda_dth2;
         else
