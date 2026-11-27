@@ -16,6 +16,7 @@ static void padroes(config *c)
     e.Ts = 0.02;
     e.duracao = 10;
     e.t_degrau = 1e9;
+    e.esc_L1 = e.esc_l2 = e.esc_I2 = 1;
     e.t_disturbio = 1e9;
     e.x0[1] = 3.14159265358979;
     e.rk4_sub = 10;
@@ -173,6 +174,7 @@ static int aplica(config *c, const char *sec, const char *k, const char *v)
     NUM("sim", "ruido_enc", c->e.ruido_enc) NUM("sim", "passos_rev", c->e.passos_rev)
     NUM("sim", "a_max", c->e.a_max_fw) NUM("sim", "v_max", c->e.v_max_fw) NUM("sim", "limite_sw", c->e.limite_fw)
     INT("sim", "estatico", c->e.estatico) NUM("sim", "f_motor", c->e.f_motor) NUM("sim", "zeta_motor", c->e.zeta_motor)
+    NUM("sim", "esc_L1", c->e.esc_L1) NUM("sim", "esc_l2", c->e.esc_l2) NUM("sim", "esc_I2", c->e.esc_I2)
     NUM("sim", "mu2_planta", c->e.mu2_planta) INT("sim", "semente", c->e.semente)
     NUM("sim", "ripple_passo", c->e.ripple_passo) NUM("sim", "degrau_graus", c->e.degrau_graus)
     if (!strcmp(sec, "sim") && !strcmp(k, "x0")) return lista(v, c->e.x0, 4) == 4 ? 0 : -1;

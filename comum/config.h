@@ -26,6 +26,7 @@ typedef struct {
     double passos_rev;                            /* só na simulação: micropassos por volta (θ1 em passos inteiros; 0 = ideal) */
     double a_max_fw, v_max_fw, limite_fw;
     double f_motor, zeta_motor;
+    double esc_L1, esc_l2, esc_I2;                /* só na simulação: a planta tem L1, l2, I2 vezes estes (1 = igual ao modelo) */
     double mu2_planta;                            /* só na simulação: atrito viscoso do pêndulo na planta (0 = o do modelo) */
     double ripple_passo;                          /* só na simulação: erro do micropasso, fração do passo inteiro (com f_motor > 0) */
     int semente;                                  /* só na simulação: > 0 sorteia ruído e perturba θ2 inicial (±0,05 rad) */

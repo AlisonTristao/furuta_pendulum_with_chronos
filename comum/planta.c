@@ -18,7 +18,9 @@ void planta_cria(planta *p, const config *cfg)
     memset(p, 0, sizeof(*p));
     const ensaio *e = &cfg->e;
     p->e = *e;
-    p->m = modelo_de_fisico(cfg->f, e->Ts, cfg->mpc.dtheta_max);
+    fisico fp = cfg->f;                          /* a planta pode diferir do modelo do controlador (sim.esc_*) */
+    fp.L1 *= e->esc_L1, fp.l2 *= e->esc_l2, fp.I2 *= e->esc_I2;
+    p->m = modelo_de_fisico(fp, e->Ts, cfg->mpc.dtheta_max);
     p->m.tc2 = e->tc2;                           /* a planta pode ter atrito seco; o MPC não */
     if (e->mu2_planta > 0) p->m.mu2 = e->mu2_planta;
     p->rng = 88172645463325252ull;
