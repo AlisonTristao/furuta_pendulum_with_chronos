@@ -3,7 +3,7 @@
 
     python pc/plota_icit.py ensaios/<ensaio>.mat [--saida prefixo] [--coluna] [--t0 0] [--t1 30]
 
-Fig. 2: θ1, θ2 e u (a série lenta, como o controle vê: θ2 = 0 no topo). Fig. 3: tempo de cálculo do MPC por período e
+Fig. 2: θ1, θ2 e u (a série lenta, como o controle vê: θ2 = 0 no topo); pontilhado vertical = MPC ligado. Fig. 3: tempo de cálculo do MPC por período e
 QPs / iterações por período (o ensaio não tem ‖P_k‖). Saída padrão: <ensaio>_fig2.png/.pdf e _fig3.png/.pdf.
 """
 import os
@@ -71,14 +71,14 @@ def eixo_pi(a, sinais):
     a.set_yticks(n * np.pi / 2, [rotulo_pi(k) for k in n])
 
 
-# captura: 1a vez que |θ2| fica abaixo de 0,3 rad (θ2 = 0 no topo)
-cap = np.flatnonzero(np.abs(L['theta2']) < 0.3)
-t_cap = t[cap[0]] if len(cap) else None
+# MPC ligado: 1o período com u != 0 (antes dele o firmware só aplica o impulso de abertura, com u = 0)
+liga = np.flatnonzero(L['u'] != 0)
+t_mpc = t[liga[0]] if len(liga) else None
 
 
 def eventos(a):
-    if t_cap is not None and t0 <= t_cap <= t1:
-        a.axvline(t_cap, color='0.4', ls=':', lw=1 * E)
+    if t_mpc is not None and t0 <= t_mpc <= t1:
+        a.axvline(t_mpc, color='0.4', ls=':', lw=1 * E)
 
 
 fig, ax = plt.subplots(3, 1, figsize=TAM['fig2'], sharex=True)
@@ -95,9 +95,9 @@ eixo_pi(ax[1], [L['theta2'][sel]])
 ax[2].set_ylim(1.12 * U_LIM[0], 1.12 * U_LIM[1])
 for lim in U_LIM:
     ax[2].axhline(lim, color='0.6', ls='--', lw=1 * E)
-if t_cap is not None and t0 <= t_cap <= t1:
-    y_txt = ax[1].get_ylim()[0] + 0.85 * np.diff(ax[1].get_ylim())[0]
-    ax[1].text(t_cap + 0.2, y_txt, 'Capture', fontsize=TAM['texto'])
+if t_mpc is not None and t0 <= t_mpc <= t1:
+    y_txt = ax[2].get_ylim()[0] + 0.85 * np.diff(ax[2].get_ylim())[0]     # no alto do painel de u: livre
+    ax[2].text(t_mpc + 0.2, y_txt, 'MPC on', fontsize=TAM['texto'])
 for a in ax:
     eventos(a)
 ax[2].set_xlim(t0, t1); ax[2].set_xlabel('Time [s]')
@@ -132,5 +132,5 @@ fig.savefig(prefixo + '_fig3.pdf')
 
 tc = L['t_calc'][sel]
 print(f'{NOME}: t_c médio {tc.mean():.2f} ms, máx {tc.max():.2f} ms, estouros {int(L["estouros"][sel].max())}, '
-      f'QPs/amostra {L["n_qp"][sel].mean():.2f}, captura em {t_cap if t_cap is None else round(float(t_cap), 2)} s')
+      f'QPs/amostra {L["n_qp"][sel].mean():.2f}, MPC ligado em {t_mpc if t_mpc is None else round(float(t_mpc), 2)} s')
 print(prefixo + '_fig2.png', prefixo + '_fig3.png')
