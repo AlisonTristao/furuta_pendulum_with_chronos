@@ -167,14 +167,14 @@ static int aplica(config *c, const char *sec, const char *k, const char *v)
 
     NUM("sim", "t_disturbio", c->e.t_disturbio) NUM("sim", "u_disturbio", c->e.u_disturbio)
     NUM("sim", "dur_disturbio", c->e.dur_disturbio) NUM("sim", "tc2", c->e.tc2) NUM("sim", "offset_th2", c->e.offset_th2)
-    INT("sim", "rk4_sub", c->e.rk4_sub)
+    INT("sim", "rk4_sub", c->e.rk4_sub) INT("sim", "inclinacao", c->e.incl_planta)
     INT("sim", "planta_acel", c->e.planta_acel) NUM("sim", "obs_hz", c->e.obs_hz)
     NUM("sim", "atraso_ms", c->e.atraso_ms) INT("sim", "bits_enc", c->e.bits_enc)
     NUM("sim", "ruido_enc", c->e.ruido_enc) NUM("sim", "passos_rev", c->e.passos_rev)
     NUM("sim", "a_max", c->e.a_max_fw) NUM("sim", "v_max", c->e.v_max_fw) NUM("sim", "limite_sw", c->e.limite_fw)
     INT("sim", "estatico", c->e.estatico) NUM("sim", "f_motor", c->e.f_motor) NUM("sim", "zeta_motor", c->e.zeta_motor)
     NUM("sim", "mu2_planta", c->e.mu2_planta) INT("sim", "semente", c->e.semente)
-    NUM("sim", "ripple_passo", c->e.ripple_passo)
+    NUM("sim", "ripple_passo", c->e.ripple_passo) NUM("sim", "degrau_graus", c->e.degrau_graus)
     if (!strcmp(sec, "sim") && !strcmp(k, "x0")) return lista(v, c->e.x0, 4) == 4 ? 0 : -1;
 #undef NUM
 #undef INT
@@ -302,6 +302,13 @@ int config_le_args(int argc, char **argv, config *c, const char **livre)
         }
     }
     return 0;
+}
+
+void config_degrau_sim(config *c)
+{
+    if (c->e.degrau_graus == 0) return;
+    c->e.t_degrau = c->e.duracao / 2;
+    c->e.theta1_degrau = c->e.theta1_ref + c->e.degrau_graus * 3.14159265358979323846 / 180;
 }
 
 void config_imprime(const config *c)

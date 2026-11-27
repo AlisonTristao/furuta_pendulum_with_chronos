@@ -496,6 +496,7 @@ static void roda_sim(void)
 {
     static planta p;              // 2,5 KB: fora da pilha
     config cfg = s_cfg;
+    config_degrau_sim(&cfg);      // sim.degrau_graus: degrau de θ1 na metade (só aqui, não no ensaio real)
     const ensaio *e = &cfg.e;
     planta_cria(&p, &cfg);
     sim_publica(p.xm);

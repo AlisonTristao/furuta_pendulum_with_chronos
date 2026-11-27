@@ -34,6 +34,7 @@ int main(int argc, char **argv)
     config cfg;
     const char *livre;
     if (config_le_args(argc, argv, &cfg, &livre)) return 1;
+    config_degrau_sim(&cfg);                      /* sim.degrau_graus: degrau de θ1 na metade */
     config_imprime(&cfg);
     const ensaio *e = &cfg.e;
     modelo m = modelo_de_fisico(cfg.f, e->Ts, cfg.mpc.dtheta_max);

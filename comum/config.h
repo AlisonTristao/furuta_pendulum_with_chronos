@@ -13,8 +13,11 @@ typedef struct {
     double t_disturbio, u_disturbio, dur_disturbio; /* só na simulação: torque somado à entrada */
     double x0[4];                                 /* só na simulação */
     int rk4_sub;                                  /* só na simulação: subpassos da planta */
+    double degrau_graus;                          /* só na simulação: degrau de θ1 na metade da duração [°] (0 = sem;
+                                                     config_degrau_sim põe em t_degrau/theta1_degrau) */
     double tc2;                                   /* só na simulação: atrito seco do pêndulo [N·m] */
     double offset_th2;                            /* só na simulação: erro do zero do encoder do pêndulo [rad] */
+    int incl_planta;                              /* só na simulação: 1 = a planta tem a mesa torta de [inclinacao] */
     int planta_acel;                              /* só na simulação: 1 = planta comandada em θ̈1, como o hardware */
     double obs_hz;                                /* só na simulação: dθ2 pelo observador do firmware (0 = ideal) */
     double atraso_ms;                             /* só na simulação: atraso entre a leitura e o novo comando */
@@ -85,6 +88,10 @@ int config_le(const char *arquivo, config *c);
  * alguma chave não foi reconhecida (as outras são aplicadas). */
 int config_le_texto(const char *texto, size_t n, config *c);
 void config_imprime(const config *c);
+/* Simulação (sim.exe, furuta -sim): com sim.degrau_graus != 0, a referência de θ1 pula de theta1_ref para
+ * theta1_ref + degrau_graus em t = duracao/2 (sobrescreve ensaio.t_degrau e ensaio.theta1_degrau). Chamar antes de
+ * criar o controlador, que copia a configuração. */
+void config_degrau_sim(config *c);
 /* "secao.chave=valor" da linha de comando (ex.: mpc.u_max=1.25). Devolve 0 se ok. */
 int config_arg(config *c, const char *arg);
 /* Idem sem imprimir nada (firmware: o stderr sai na UART do protocolo). */
