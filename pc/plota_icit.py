@@ -7,7 +7,8 @@
 Legenda: com um ensaio, "Experiment (<solver>)"; com vários, os parâmetros da linha mpc: do ini que mudam entre eles (ex.: Rdu=1200,
 Rdu=1000); --rotulos troca por textos dados. Fig. 2: θ1, θ2 e u (a série lenta, como o controle vê: θ2 = 0 no topo).
 Fig. 3: tempo de cálculo do MPC e QPs por período (o ensaio não tem ‖P_k‖; as iterações do solver são 10 por QP).
-Pontilhados verticais: o MPC ligando (1o u != 0; antes só há o impulso de abertura) e --ref_step.
+Pontilhados verticais: o MPC ligando (1o u != 0; antes só há o impulso de abertura) e --ref_step, onde a referência
+de θ1 vai de 0 a --ref_graus (45° por padrão). Limites de θ1 e u em vermelho tracejado.
 Saída padrão: <1o ensaio>_fig2/_fig3 (.png e .pdf), com _comp no nome quando há mais de um.
 """
 import os
@@ -20,6 +21,8 @@ import matplotlib.pyplot as plt
 from scipy.io import loadmat
 
 CORES = ['#1b2f6e', '#f28a1e', '#3a9a3a', '#8e3bb0', '#c2185b']   # as do artigo (Warm, Iterative, Taylor, RTI, SQP)
+COR_LIM = '#d62728'                                                # limites (θ1 e u)
+LW_X, LW_U = 0.9, 0.7                                              # espessura das curvas (estados, u e t_c)
 
 ap = argparse.ArgumentParser()
 ap.add_argument('mats', nargs='+')
@@ -28,7 +31,8 @@ ap.add_argument('--saida', default=None)
 ap.add_argument('--coluna', action='store_true', help='tamanho final de uma coluna IEEE (3,5 pol), fonte 7 pt')
 ap.add_argument('--t0', type=float, default=None)
 ap.add_argument('--t1', type=float, default=None)
-ap.add_argument('--ref_step', type=float, default=None, help='instante [s] do degrau de referência (pontilhado)')
+ap.add_argument('--ref_step', type=float, default=None, help='instante [s] do degrau na referência de θ1 (pontilhado)')
+ap.add_argument('--ref_graus', type=float, default=45.0, help='valor da referência de θ1 depois do degrau [graus]')
 args = ap.parse_args()
 prefixo = args.saida or os.path.splitext(args.mats[0])[0] + ('_comp' if len(args.mats) > 1 else '')
 
@@ -105,27 +109,32 @@ def serie(d, nome):
 fig, ax = plt.subplots(3, 1, figsize=TAM['fig2'], sharex=True)
 for i, (d, rot) in enumerate(zip(D, ROT)):
     c = CORES[i % len(CORES)]
-    ax[0].plot(*serie(d, 'theta1'), color=c, lw=1.4 * E, label=rot)
-    ax[1].plot(*serie(d, 'theta2'), color=c, lw=1.4 * E)
-    ax[2].step(*serie(d, 'u'), where='post', color=c, lw=1.0 * E)
-ax[0].plot([t0, t1], [0, 0], 'k:', lw=1.2 * E, label='Reference')
+    ax[0].plot(*serie(d, 'theta1'), color=c, lw=LW_X * E, label=rot)
+    ax[1].plot(*serie(d, 'theta2'), color=c, lw=LW_X * E)
+    ax[2].step(*serie(d, 'u'), where='post', color=c, lw=LW_U * E)
+if args.ref_step is not None:                  # 0 até o degrau, depois --ref_graus
+    ref_t = [t0, args.ref_step, args.ref_step, t1]
+    ref_v = [0, 0, np.radians(args.ref_graus), np.radians(args.ref_graus)]
+else:
+    ref_t, ref_v = [t0, t1], [0, 0]
+ax[0].plot(ref_t, ref_v, 'k:', lw=1.2 * E, label='Reference')
 ax[0].set_title('(a) Arm angle θ1'); ax[1].set_title('(b) Pendulum angle θ2'); ax[2].set_title('(c) Control input u')
 ax[0].set_ylabel('θ1 [rad]'); ax[1].set_ylabel('θ2 [rad]'); ax[2].set_ylabel('u')
-for lim in TH1_LIM:
-    ax[0].axhline(lim, color='0.6', ls='--', lw=1 * E)
-eixo_pi(ax[0], [serie(d, 'theta1')[1] for d in D] + [np.array(TH1_LIM)])
+for i, lim in enumerate(TH1_LIM):
+    ax[0].axhline(lim, color=COR_LIM, ls='--', lw=1 * E, label='Upper/lower limits' if i == 0 else None)
+eixo_pi(ax[0], [serie(d, 'theta1')[1] for d in D] + [np.array(TH1_LIM), np.array(ref_v)])
 eixo_pi(ax[1], [serie(d, 'theta2')[1] for d in D])
 ax[2].set_ylim(1.12 * U_LIM[0], 1.12 * U_LIM[1])
 for lim in U_LIM:
-    ax[2].axhline(lim, color='0.6', ls='--', lw=1 * E)
-y_txt = ax[2].get_ylim()[0] + 0.85 * np.diff(ax[2].get_ylim())[0]     # no alto do painel de u: livre
-for te, txt in ((t_mpc, 'MPC on'), (args.ref_step, 'Reference step')):
+    ax[2].axhline(lim, color=COR_LIM, ls='--', lw=1 * E)
+y_txt = ax[0].get_ylim()[0] + 0.84 * np.diff(ax[0].get_ylim())[0]     # no alto do 1o painel, abaixo do limite
+for te, txt in ((t_mpc, 'MPC on'), (args.ref_step, 'θ1 step')):
     if te is not None and t0 <= te <= t1:
-        ax[2].text(te + 0.2, y_txt, txt, fontsize=TAM['texto'])
+        ax[0].text(te + 0.35, y_txt, txt, fontsize=TAM['texto'])
 for a in ax:
     eventos(a)
 ax[2].set_xlim(t0, t1); ax[2].set_xlabel('Time [s]')
-fig.legend(*ax[0].get_legend_handles_labels(), loc='upper center', ncol=4, frameon=False,
+fig.legend(*ax[0].get_legend_handles_labels(), loc='upper center', ncol=len(ax[0].get_legend_handles_labels()[0]), frameon=False,
            handlelength=1.5 if args.coluna else 2.0, borderpad=0.1 if args.coluna else 0.4)
 fig.tight_layout(rect=(0, 0, 1, 0.95 if args.coluna else 0.97), pad=0.3 if args.coluna else 1.08,
                  h_pad=0.4 if args.coluna else None)
@@ -135,8 +144,8 @@ fig.savefig(prefixo + '_fig2.pdf')
 fig, ax = plt.subplots(2, 1, figsize=TAM['fig3'], sharex=True)
 for i, (d, rot) in enumerate(zip(D, ROT)):
     c = CORES[i % len(CORES)]
-    ax[0].semilogy(*serie(d, 't_calc'), color=c, lw=1.0 * E, label=rot)
-    ax[1].step(*serie(d, 'n_qp'), where='post', color=c, lw=1.0 * E)
+    ax[0].semilogy(*serie(d, 't_calc'), color=c, lw=LW_U * E, label=rot)
+    ax[1].step(*serie(d, 'n_qp'), where='post', color=c, lw=LW_U * E)
 ax[0].axhline(1e3 * Ts, color='0.5', ls='--', lw=1 * E, label='Ts')
 ax[0].set_title('(a) Computation time'); ax[0].set_ylabel('t_c [ms]')
 ax[0].set_ylim(1, 100)
@@ -145,7 +154,7 @@ ax[1].set_ylim(0, max(serie(d, 'n_qp')[1].max() for d in D) + 0.5)
 for a in ax:
     eventos(a)
 ax[1].set_xlim(t0, t1); ax[1].set_xlabel('Time [s]')
-fig.legend(*ax[0].get_legend_handles_labels(), loc='upper center', ncol=4, frameon=False,
+fig.legend(*ax[0].get_legend_handles_labels(), loc='upper center', ncol=len(ax[0].get_legend_handles_labels()[0]), frameon=False,
            handlelength=1.5 if args.coluna else 2.0, borderpad=0.1 if args.coluna else 0.4)
 fig.tight_layout(rect=(0, 0, 1, 0.92 if args.coluna else 0.96), pad=0.3 if args.coluna else 1.08,
                  h_pad=0.4 if args.coluna else None)
