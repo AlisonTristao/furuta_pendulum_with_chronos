@@ -32,6 +32,7 @@ bool controle_vai(float alvo);                 // até theta1 = alvo, perfil tra
 // θ̈1 = A cos(w t) por `ciclos` ciclos (v = A/w sin(w t)): na frequência do pêndulo a oscilação dele cresce a cada
 // ciclo; o braço anda até 2A/w² e volta parado ao mesmo lugar
 bool controle_excita(float A, float w, int ciclos);
+bool controle_teste_motor(float A, float w, int ciclos);   // idem até 1500 rad/s² (furuta -teste_motor)
 // furuta -excita: velocidade do braço = multisseno (excita.h, avaliado a cada ms) até s->T; grava θ2 e a
 // velocidade comandada a cada dec_ms em t2/v (até nmax). O sinal e os vetores precisam durar até o fim.
 bool controle_excita_sinal(const excita_sinal *s, float *t2, float *v, int nmax, int dec_ms);

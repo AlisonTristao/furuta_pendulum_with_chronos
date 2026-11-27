@@ -121,6 +121,14 @@ public:
             .add("excita", [](uint8_t n) { return pede(PED_EXCITA, n); },
                  "furuta -excita <n>: n ensaios do braço em multisseno com o pêndulo pendurado (faz o homing se precisar; "
                  "excita.duracao s cada) -> regressão robusta do [fisico]; depois -excita_usa ou -excita_grava")
+            .add("teste_motor", [](float A, float w, uint8_t n) {
+                if (operacao_ocupada() || embarcado_ativo()) return err("tem um ensaio ou operação rodando");
+                if (!controle_teste_motor(A, w, n)) return err("só em READY (faça o -home), A <= 1500, 1 < w < 100, n 1-20");
+                tracekit::printf("teste_motor: a = %.0f cos(%.1f t), v máx %.1f rad/s, curso ±%.2f rad, %d ciclos\n",
+                                 (double)A, (double)w, (double)(A / w), (double)(A / (w * w)), n);
+                return uint8_t{RESULT_OK};
+            }, "furuta -teste_motor <A [rad/s²]>, <w [rad/s]>, <ciclos>: senoide no braço (após o -home); o -home seguinte "
+               "mostra os passos perdidos")
             .add("excita_usa", [] { return usa_excita(false); },
                  "furuta -excita_usa: o [fisico] do último -excita na configuração em uso (até o reset)")
             .add("excita_grava", [] { return usa_excita(true); },

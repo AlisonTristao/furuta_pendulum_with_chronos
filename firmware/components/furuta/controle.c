@@ -467,7 +467,15 @@ bool controle_vai(float alvo)
 
 bool controle_excita(float A, float w, int ciclos)
 {
-    if (!(w > 1.0f && w < 100.0f) || ciclos < 1 || ciclos > 20 || fabsf(A) > A_MAX) return false;
+    if (fabsf(A) > A_MAX) return false;
+    return controle_teste_motor(A, w, ciclos);
+}
+
+// Mesma senoide sem o limite A_MAX (até 1500 rad/s²; V_MAX e os limites de software continuam): mede até onde o
+// motor segue sem perder passos (furuta -teste_motor; o homing seguinte mostra os passos perdidos).
+bool controle_teste_motor(float A, float w, int ciclos)
+{
+    if (!(w > 1.0f && w < 100.0f) || ciclos < 1 || ciclos > 20 || fabsf(A) > 1500.0f) return false;
     s_mov_A = A;
     s_mov_w = w;
     s_mov_ciclos = ciclos;
