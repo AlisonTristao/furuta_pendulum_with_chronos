@@ -5,6 +5,8 @@
 //   furuta -origem | -zera | -driver <0|1> | -status           malha interna (controle.c)
 //   furuta -start | -dry | -bench | -sim                       ensaio (embarcado.c): controle, a seco, benchmark, simulado
 //   furuta -stop                                               para o ensaio e interrompe a operação em andamento
+//   furuta -grava <hz> | -grava_info | -dump <0|1> <i0>        último ensaio gravado na PSRAM (gravador.c), baixado
+//                                                              pelo pc/baixa_ensaio.py (.mat)
 //   Operações (operacao.c: máquina de estados numa tarefa; o comando volta na hora, o andamento sai no log):
 //   furuta -home                                               homing pelos fins de curso
 //   furuta -auto                                               zera + homing + calibração + lado pelo offset + start
@@ -36,6 +38,7 @@ extern "C" {
 #include "embarcado.h"
 #include "encoder.h"
 #include "excitacao.h"
+#include "gravador.h"
 #include "operacao.h"
 #include "pinos.h"
 #include "saida.h"
@@ -145,7 +148,20 @@ public:
             .add("dry", [] { return liga(2); }, "furuta -dry: a seco (calcula com os sensores, sem motor)")
             .add("bench", [] { return liga(3); }, "furuta -bench: tempo do MPC com a config em uso (planta simulada)")
             .add("sim", [] { return liga(4); },
-                 "furuta -sim: ensaio simulado em tempo real (planta da seção [sim]), com telemetria; sem motor");
+                 "furuta -sim: ensaio simulado em tempo real (planta da seção [sim]), com telemetria; sem motor")
+            .add("grava", [](uint16_t hz) {
+                if (gravador_gravando()) return err("gravando: espere o fim do ensaio");
+                if (!gravador_taxa(hz)) return err("hz: divisor de 1000 (1000, 500, 250, 200, 100, ...) ou 0");
+                tracekit::printf("série rápida a %d Hz nos próximos ensaios%s\n", gravador_hz(),
+                                 hz ? "" : " (desligada: só a do MPC)");
+                return uint8_t{RESULT_OK};
+            }, "furuta -grava <hz>: taxa da gravação da malha na PSRAM (padrão 1000; 0 = só a do MPC). O último ensaio "
+               "fica gravado inteiro: pc/baixa_ensaio.py baixa e salva o .mat")
+            .add("grava_info", [] { return grava_info(); },
+                 "furuta -grava_info: o que está gravado (amostras, taxas, campos, configuração do ensaio)")
+            .add("dump", [](uint8_t serie, uint32_t i0) { return dump(serie, i0); },
+                 "furuta -dump <0|1> <i0>: bloco da série rápida (0) ou lenta (1) a partir da amostra i0, em base64 "
+                 "com CRC32 (para o pc/baixa_ensaio.py)");
         c.module("ini", "Configuração do controle (chaves do pc/furuta.ini)")
             .add("set", [](const char* par) { return set(par); },
                  "ini -set <secao.chave=valor>: ex. mpc.Np=8; listas com espaço: mpc.Q=10 100 5 1")
@@ -265,6 +281,24 @@ private:
         if (e) return err(e);
         // pelo pedido e não pelo operacao_nome(): a tarefa ainda pode não ter saído de LIVRE
         tracekit::printf("%s: iniciado; andamento no log (furuta -stop interrompe)\n", operacao_pedido_nome(p));
+        return RESULT_OK;
+    }
+
+    // Texto longo pelo terminal: o tracekit::printf formata até 1 KB por chamada (a resposta inteira vai até 2 KB)
+    static void imprime(const char* txt, int n) {
+        for (int i = 0; i < n; i += 900) tracekit::printf("%.*s", n - i < 900 ? n - i : 900, txt + i);
+    }
+
+    static uint8_t grava_info() {
+        static char buf[2000];
+        imprime(buf, gravador_info(buf, sizeof(buf)));
+        return RESULT_OK;
+    }
+
+    static uint8_t dump(uint8_t serie, uint32_t i0) {
+        if (gravador_gravando()) return err("gravando: espere o fim do ensaio");
+        static char buf[2000];
+        imprime(buf, gravador_bloco(serie, (int)i0, buf, sizeof(buf)));
         return RESULT_OK;
     }
 

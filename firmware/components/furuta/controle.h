@@ -57,3 +57,4 @@ float controle_limite(void);       // limite de software de |theta1|
 #include "freertos/task.h"
 void controle_assina_amostra(TaskHandle_t tarefa, int periodo_ms);
 void controle_amostra(leitura_t *x);
+int64_t controle_amostra_us(void);   // esp_timer [us] do ms em que a última amostra foi lida

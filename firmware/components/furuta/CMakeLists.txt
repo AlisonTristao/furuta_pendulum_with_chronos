@@ -12,7 +12,7 @@ file(WRITE ${CMAKE_CURRENT_LIST_DIR}/furuta_ini.c
      "const char furuta_ini[] = {${_ini} 0};\n")
 
 # comum/excita.c: projeto do multisseno e regressão do furuta -excita (o mesmo código do pc/excita_sim.exe)
-idf_component_register(SRCS bench.c controle.c embarcado.c encoder.c excitacao.c furuta_ini.c homing.c ident.c inclina.c operacao.c pinos.c saida.c stepper.c termopar.c
+idf_component_register(SRCS bench.c controle.c embarcado.c encoder.c excitacao.c furuta_ini.c gravador.c homing.c ident.c inclina.c operacao.c pinos.c saida.c stepper.c termopar.c
                             ${CMAKE_CURRENT_LIST_DIR}/../../../comum/excita.c
                        INCLUDE_DIRS "."
                        REQUIRES mpc esp_driver_gpio

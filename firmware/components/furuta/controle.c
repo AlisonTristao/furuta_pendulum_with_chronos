@@ -2,6 +2,7 @@
 #include "controle.h"
 #include "excita.h"
 #include "encoder.h"
+#include "gravador.h"
 #include "homing.h"
 #include "stepper.h"
 
@@ -54,6 +55,7 @@ static volatile bool s_pronto_init = false;
 static TaskHandle_t volatile s_assinante = NULL;
 static volatile int s_amostra_ms = 20;
 static leitura_t s_amostra;
+static volatile int64_t s_amostra_us;   // esp_timer do ms em que s_amostra foi lida
 static int s_cont_amostra = 0;
 
 // ------------------------------------------------------------- estado da malha (só núcleo 1)
@@ -356,12 +358,14 @@ static void tarefa(void *arg)
         taskENTER_CRITICAL(&s_mux);
         s_leitura = x;
         taskEXIT_CRITICAL(&s_mux);
+        gravador_rapida(agora, &x, s_a_cmd);   // furuta -grava: a 1 kHz na PSRAM durante o ensaio
 
         TaskHandle_t ass = s_assinante;
         if (ass && ++s_cont_amostra >= s_amostra_ms) {
             s_cont_amostra = 0;
             taskENTER_CRITICAL(&s_mux);
             s_amostra = x;
+            s_amostra_us = agora;
             taskEXIT_CRITICAL(&s_mux);
             xTaskNotifyGive(ass);
         }
@@ -382,6 +386,8 @@ void controle_amostra(leitura_t *x)
     *x = s_amostra;
     taskEXIT_CRITICAL(&s_mux);
 }
+
+int64_t controle_amostra_us(void) { return s_amostra_us; }
 
 void controle_init(void)
 {

@@ -2,6 +2,7 @@
 
 #include "controlador.h"
 #include "controle.h"
+#include "gravador.h"
 #include "planta.h"
 #include "saida.h"
 #include "termopar.h"
@@ -379,6 +380,11 @@ static const char *roda_ensaio(int modo)
                         perdidas, (double)termopar_temp(), txt);
             continue;                             // a amostra já ficou velha: começa na próxima
         }
+        if (k == 0) {                             // furuta -grava: t = 0 é esta amostra, nas duas séries
+            char txt[1024];
+            resumo(&cfg, txt, sizeof(txt));
+            gravador_inicia(controle_amostra_us(), true, e->Ts, txt);
+        }
         int64_t t0 = esp_timer_get_time();
         mpc_info in;
         double a = controlador_passo(&s_ctl, x, k * e->Ts, &in);
@@ -399,6 +405,7 @@ static const char *roda_ensaio(int modo)
                            (float)a, t_calc, (unsigned char)in.n_qp, (unsigned char)in.n_it,
                            (unsigned short)(estouros > 65535 ? 65535 : estouros), (float)s_ctl.trim};
         xQueueSend(s_fila_tel, &tl, 0);           // fila cheia: perde a amostra, não atrasa o controle
+        gravador_lenta(&tl);
         double th_eq = wrap(x[1]);                // x[1]: como o controle viu (sem o offset do topo e a mesa)
         if (fabs(th_eq) < 0.15) {
             if (t_topo < 0) t_topo = k * e->Ts;
@@ -421,6 +428,7 @@ static const char *roda_ensaio(int modo)
         if (k >= K) break;
     }
     controle_assina_amostra(NULL, 0);
+    gravador_para();
     controle_solta_braco(false);
     // Driver desligado na hora, sem frear: freando e depois parado em READY (até 10 s, DESLIGA_OCIOSO_MS) ele fica
     // com a corrente cheia, que parado não é limitada pela força contraeletromotriz, e o driver dava um degrau até
@@ -509,6 +517,7 @@ static void roda_sim(void)
     double t_sobe = -1, calc_soma = 0, calc_max = 0, planta_soma = 0, planta_max = 0;
     const char *motivo = "fim da duração";
     TickType_t t_ini = xTaskGetTickCount();
+    gravador_inicia(esp_timer_get_time(), false, e->Ts, txt);   // só a série lenta: a planta é a do MPC
     for (k = 0; k < K; k++) {
         if (s_pedido == -1) {
             motivo = "desligado (furuta -stop)";
@@ -529,6 +538,7 @@ static void roda_sim(void)
                            (float)s_ctl.u, (float)a, t_calc, (unsigned char)in.n_qp, (unsigned char)in.n_it,
                            (unsigned short)(estouros > 65535 ? 65535 : estouros), (float)s_ctl.trim};
         xQueueSend(s_fila_tel, &tl, 0);
+        gravador_lenta(&tl);
         double th = wrap(p.x[1]);
         if (fabs(th) < 0.35) topo++;
         if (t_sobe < 0 && fabs(th) < 0.1 && fabs(p.x[3]) < 0.5) t_sobe = k * e->Ts;
@@ -543,6 +553,7 @@ static void roda_sim(void)
         if (xTaskDelayUntil(&t_ini, pdMS_TO_TICKS(ts_ms)) == pdFALSE) estouros++;   // já tinha passado do período
     }
     s_sim_ativo = false;
+    gravador_para();
     controlador_libera(&s_ctl);
     int n = k > 0 ? k : 1;
     saida_aviso("fim da sim: %s (%.1f s) | subida %.2f s | topo %d%% | MPC médio %.2f ms, máx %.2f | planta médio "
@@ -578,6 +589,7 @@ void embarcado_init(void)
 {
     embarcado_config_padrao();
     s_fila_tel = xQueueCreate(64, sizeof(telemetria_t));
+    gravador_init();                              // PSRAM: o ensaio inteiro, para o furuta -dump
     // núcleo 1 só para o MPC
     xTaskCreatePinnedToCore(tarefa_mpc, "mpc", MPC_PILHA, NULL, configMAX_PRIORITIES - 2, &s_tarefa_mpc, 1);
 }
