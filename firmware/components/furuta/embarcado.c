@@ -270,6 +270,7 @@ static const char *roda_ensaio(int modo)
         cfg.mpc.theta1_max = controle_limite() - e->margem_theta1;
         cfg.mpc.theta1_min = -cfg.mpc.theta1_max;
     }
+    if (modo == 1) config_degrau_sim(&cfg);       // degrau_graus: degrau de θ1 na metade da duração (também no real)
     int ts_ms = (int)lround(e->Ts * 1e3);
     controle_assina_amostra(s_tarefa_mpc, ts_ms);
     ulTaskNotifyTake(pdTRUE, 0);
@@ -496,7 +497,7 @@ static void roda_sim(void)
 {
     static planta p;              // 2,5 KB: fora da pilha
     config cfg = s_cfg;
-    config_degrau_sim(&cfg);      // sim.degrau_graus: degrau de θ1 na metade (só aqui, não no ensaio real)
+    config_degrau_sim(&cfg);      // sim.degrau_graus: degrau de θ1 na metade (a mesma chamada do ensaio real)
     const ensaio *e = &cfg.e;
     planta_cria(&p, &cfg);
     sim_publica(p.xm);
