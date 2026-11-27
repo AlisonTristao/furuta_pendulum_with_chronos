@@ -15,7 +15,16 @@ O .mat tem:
           dtheta2 (estimado), u, a, t_calc [ms], n_qp, n_it, estouros, trim
   info    struct: hz da rápida, Ts, data da gravação, configuração do ensaio (texto do ini -show)
 t = 0 nas duas séries é a 1ª amostra do controle.
+
+Pelo TraceView, sem desconectá-lo (a ferramenta MCP run_terminal_script manda os comandos pela conexão dele e grava as
+respostas num arquivo, cada uma depois de uma linha "### <comando>"):
+  1. run_terminal_script lines ["furuta -grava_info"], until "G fim|G erro", path <info.txt>
+  2. python pc/baixa_ensaio.py --comandos <info.txt>   -> a lista JSON dos furuta -dump (lines do passo 3)
+  3. run_terminal_script com essa lista, until "dump: (success|fail)", path <dump.txt> (em partes de algumas centenas de
+     linhas, append true a partir da 2ª)
+  4. python pc/baixa_ensaio.py --transcricao <info.txt>,<dump.txt> -o saida.mat
 """
+import json
 import argparse
 import base64
 import datetime
@@ -65,6 +74,36 @@ class Placa:
 
 
 ANSI = re.compile(r"\[[0-9;]*m")
+
+
+class Transcricao:
+    """As respostas que o TraceView gravou (run_terminal_script), no lugar da placa: comando(linha) devolve a resposta
+    gravada para aquela linha."""
+
+    def __init__(self, arquivos):
+        self.resp = {}
+        for arq in arquivos:
+            with open(arq, encoding="utf-8", errors="replace") as f:
+                partes = re.split(r"(?m)^### (.*)\n", f.read())
+            for linha, txt in zip(partes[1::2], partes[2::2]):
+                self.resp[linha.strip()] = limpa(txt)
+
+    def comando(self, linha, fim, espera=3.0):
+        if linha not in self.resp:
+            sys.exit(f"a transcrição não tem a resposta de {linha!r}")
+        return self.resp[linha]
+
+    def fecha(self):
+        pass
+
+
+def comandos_dump(info):
+    """As linhas furuta -dump de todos os blocos (gravador.c: BLOCO_BYTES 1344 por resposta)."""
+    linhas = []
+    for serie, n, campos in ((0, info["n_rapida"], info["campos_rapida"]), (1, info["n_lenta"], info["campos_lenta"])):
+        por_bloco = 1344 // (4 * len(campos))
+        linhas += [f"furuta -dump {serie}, {i0}" for i0 in range(0, n, por_bloco)]
+    return linhas
 
 
 def limpa(txt):
@@ -124,9 +163,18 @@ def main():
     ap.add_argument("alvo", nargs="?", default="furuta.local", help="furuta.local (TCP) ou COMx")
     ap.add_argument("-o", "--saida", help="arquivo .mat (padrão: pc/ensaios/swingup_<data>.mat)")
     ap.add_argument("--chave", help="arquivo de chave do TCP (padrão firmware/data/furuta.key)")
+    ap.add_argument("--comandos", metavar="INFO",
+                    help="lê a resposta do furuta -grava_info gravada pelo TraceView e imprime a lista JSON dos -dump")
+    ap.add_argument("--transcricao", metavar="ARQS",
+                    help="arquivos gravados pelo TraceView (run_terminal_script), separados por vírgula, no lugar "
+                         "da placa")
     a = ap.parse_args()
 
-    placa = Placa(a.alvo, a.chave)
+    if a.comandos:
+        info = le_info(Transcricao([a.comandos]).comando("furuta -grava_info", None))
+        print(json.dumps(comandos_dump(info)))
+        return
+    placa = Transcricao(a.transcricao.split(",")) if a.transcricao else Placa(a.alvo, a.chave)
     try:
         info = le_info(placa.comando("furuta -grava_info", lambda t: "G fim" in t or "G erro" in t))
         if info.get("gravando"):
@@ -145,7 +193,7 @@ def main():
     mat = {
         "lenta": {c: len_[:, j] for j, c in enumerate(info["campos_lenta"])},
         "info": {"hz_rapida": float(info["hz"]), "Ts": info["Ts"], "data": agora.isoformat(timespec="seconds"),
-                 "cfg": "\n".join(info["cfg"]), "alvo": a.alvo},
+                 "cfg": "\n".join(info["cfg"]), "alvo": "traceview" if a.transcricao else a.alvo},
     }
     if rap is not None:
         mat["rapida"] = {c: rap[:, j] for j, c in enumerate(info["campos_rapida"])}
