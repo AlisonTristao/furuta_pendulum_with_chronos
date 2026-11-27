@@ -1,10 +1,14 @@
-"""Figuras de um ensaio real (o .mat do baixa_ensaio.py) no template das Figs. 2 e 3 do artigo ICIT 27
-(qlpv_nn_furuta/analise/graficos/cenario_icit.py).
+"""Figuras de ensaios reais (o .mat do baixa_ensaio.py) no template das Figs. 2 e 3 do artigo ICIT 27
+(qlpv_nn_furuta/analise/graficos/cenario_icit.py). Com vários ensaios, as curvas ficam sobrepostas.
 
-    python pc/plota_icit.py ensaios/<ensaio>.mat [--saida prefixo] [--coluna] [--t0 0] [--t1 30] [--ref_step 15]
+    python pc/plota_icit.py ensaios/<a>.mat [ensaios/<b>.mat ...] [--rotulos A B] [--saida prefixo] [--coluna]
+                            [--t0 0] [--t1 30] [--ref_step 15]
 
-Fig. 2: θ1, θ2 e u (a série lenta, como o controle vê: θ2 = 0 no topo); pontilhado vertical = MPC ligado. Fig. 3: tempo de cálculo do MPC por período e
-QPs / iterações por período (o ensaio não tem ‖P_k‖). Saída padrão: <ensaio>_fig2.png/.pdf e _fig3.png/.pdf.
+Legenda: com um ensaio, "Experiment (<solver>)"; com vários, os parâmetros da linha mpc: do ini que mudam entre eles (ex.: Rdu=1200,
+Rdu=1000); --rotulos troca por textos dados. Fig. 2: θ1, θ2 e u (a série lenta, como o controle vê: θ2 = 0 no topo).
+Fig. 3: tempo de cálculo do MPC e QPs por período (o ensaio não tem ‖P_k‖; as iterações do solver são 10 por QP).
+Pontilhados verticais: o MPC ligando (1o u != 0; antes só há o impulso de abertura) e --ref_step.
+Saída padrão: <1o ensaio>_fig2/_fig3 (.png e .pdf), com _comp no nome quando há mais de um.
 """
 import os
 import re
@@ -15,18 +19,18 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from scipy.io import loadmat
 
-COR = '#1b2f6e'                            # a cor do Warm-start no artigo
-COR2 = '#f28a1e'                           # a do Iterative
+CORES = ['#1b2f6e', '#f28a1e', '#3a9a3a', '#8e3bb0', '#c2185b']   # as do artigo (Warm, Iterative, Taylor, RTI, SQP)
 
 ap = argparse.ArgumentParser()
-ap.add_argument('mat')
+ap.add_argument('mats', nargs='+')
+ap.add_argument('--rotulos', nargs='+', default=None)
 ap.add_argument('--saida', default=None)
 ap.add_argument('--coluna', action='store_true', help='tamanho final de uma coluna IEEE (3,5 pol), fonte 7 pt')
 ap.add_argument('--t0', type=float, default=None)
 ap.add_argument('--t1', type=float, default=None)
 ap.add_argument('--ref_step', type=float, default=None, help='instante [s] do degrau de referência (pontilhado)')
 args = ap.parse_args()
-prefixo = args.saida or os.path.splitext(args.mat)[0]
+prefixo = args.saida or os.path.splitext(args.mats[0])[0] + ('_comp' if len(args.mats) > 1 else '')
 
 TAM = dict(fig2=(3.5, 3.2), fig3=(3.5, 2.3), fonte=7, texto=5.5, E=0.6) if args.coluna else \
       dict(fig2=(7.5, 8.5), fig3=(7.5, 6), fonte=9, texto=7, E=1.0)
@@ -35,25 +39,41 @@ plt.rcParams.update({'axes.grid': True, 'grid.color': '#e6e5e1', 'grid.linewidth
                      'axes.linewidth': 0.8 * E, 'xtick.major.width': 0.8 * E, 'ytick.major.width': 0.8 * E,
                      'axes.titlepad': 3 if args.coluna else 6})
 
-m = loadmat(args.mat, simplify_cells=True)
-L, info = m['lenta'], m['info']
-cfg = info['cfg'] if isinstance(info['cfg'], str) else '\n'.join(info['cfg'])
-Ts = float(info['Ts'])
-t = L['t']
-t0 = t[0] if args.t0 is None else args.t0
-t1 = t[-1] + Ts if args.t1 is None else args.t1
-sel = (t >= t0) & (t <= t1)
+
+def le(arq):
+    m = loadmat(arq, simplify_cells=True)
+    info = m['info']
+    cfg = info['cfg'] if isinstance(info['cfg'], str) else '\n'.join(info['cfg'])
+    L = m['lenta']
+    liga = np.flatnonzero(L['u'] != 0)
+    return dict(L=L, cfg=cfg, Ts=float(info['Ts']), t=L['t'], t_mpc=L['t'][liga[0]] if len(liga) else None,
+                par=dict(re.findall(r'(\w+)=(\S+)', next((l for l in cfg.splitlines() if l.startswith('mpc:')), cfg))))
+
+
+D = [le(a) for a in args.mats]
+d0 = D[0]
+if args.rotulos:
+    ROT = args.rotulos
+elif len(D) == 1:
+    ROT = [f"Experiment ({d0['par'].get('solver', 'MPC')})"]
+else:
+    difere = [k for k in d0['par'] if len({d['par'].get(k) for d in D}) > 1]
+    ROT = [', '.join(f"{k}={d['par'].get(k)}" for k in difere) or os.path.basename(a) for d, a in zip(D, args.mats)]
+Ts = d0['Ts']
+t0 = min(d['t'][0] for d in D) if args.t0 is None else args.t0
+t1 = max(d['t'][-1] for d in D) + Ts if args.t1 is None else args.t1
+for d in D:
+    d['sel'] = (d['t'] >= t0) & (d['t'] <= t1)
 
 
 def limites(nome, padrao):
-    r = re.search(rf'\b{nome}=\[([-+\d.]+),([-+\d.]+)\]', cfg)
+    r = re.search(rf'\b{nome}=\[([-+\d.]+),([-+\d.]+)\]', d0['cfg'])
     return (float(r.group(1)), float(r.group(2))) if r else padrao
 
 
 U_LIM = limites('u', (-2.5, 2.5))
 TH1_LIM = limites('theta1', (-1.481, 1.481))
-solver = (re.search(r'solver=(\w+)', cfg) or [None, 'MPC'])[1]
-NOME = f'Experiment ({solver})'
+t_mpc = d0['t_mpc']
 
 
 def rotulo_pi(n):
@@ -72,37 +92,36 @@ def eixo_pi(a, sinais):
     a.set_yticks(n * np.pi / 2, [rotulo_pi(k) for k in n])
 
 
-# MPC ligado: 1o período com u != 0 (antes dele o firmware só aplica o impulso de abertura, com u = 0)
-liga = np.flatnonzero(L['u'] != 0)
-t_mpc = t[liga[0]] if len(liga) else None
-
-
 def eventos(a):
     for te in (t_mpc, args.ref_step):
         if te is not None and t0 <= te <= t1:
             a.axvline(te, color='0.4', ls=':', lw=1 * E)
 
 
+def serie(d, nome):
+    return d['t'][d['sel']], d['L'][nome][d['sel']]
+
+
 fig, ax = plt.subplots(3, 1, figsize=TAM['fig2'], sharex=True)
-ax[0].plot(t[sel], L['theta1'][sel], color=COR, lw=1.4 * E, label=NOME)
-ax[1].plot(t[sel], L['theta2'][sel], color=COR, lw=1.4 * E)
-ax[2].step(t[sel], L['u'][sel], where='post', color=COR, lw=1.0 * E)
-ax[0].plot(t[sel], 0 * t[sel], 'k:', lw=1.2 * E, label='Reference')
+for i, (d, rot) in enumerate(zip(D, ROT)):
+    c = CORES[i % len(CORES)]
+    ax[0].plot(*serie(d, 'theta1'), color=c, lw=1.4 * E, label=rot)
+    ax[1].plot(*serie(d, 'theta2'), color=c, lw=1.4 * E)
+    ax[2].step(*serie(d, 'u'), where='post', color=c, lw=1.0 * E)
+ax[0].plot([t0, t1], [0, 0], 'k:', lw=1.2 * E, label='Reference')
 ax[0].set_title('(a) Arm angle θ1'); ax[1].set_title('(b) Pendulum angle θ2'); ax[2].set_title('(c) Control input u')
 ax[0].set_ylabel('θ1 [rad]'); ax[1].set_ylabel('θ2 [rad]'); ax[2].set_ylabel('u')
 for lim in TH1_LIM:
     ax[0].axhline(lim, color='0.6', ls='--', lw=1 * E)
-eixo_pi(ax[0], [L['theta1'][sel], np.array(TH1_LIM)])
-eixo_pi(ax[1], [L['theta2'][sel]])
+eixo_pi(ax[0], [serie(d, 'theta1')[1] for d in D] + [np.array(TH1_LIM)])
+eixo_pi(ax[1], [serie(d, 'theta2')[1] for d in D])
 ax[2].set_ylim(1.12 * U_LIM[0], 1.12 * U_LIM[1])
 for lim in U_LIM:
     ax[2].axhline(lim, color='0.6', ls='--', lw=1 * E)
-if t_mpc is not None and t0 <= t_mpc <= t1:
-    y_txt = ax[2].get_ylim()[0] + 0.85 * np.diff(ax[2].get_ylim())[0]     # no alto do painel de u: livre
-    ax[2].text(t_mpc + 0.2, y_txt, 'MPC on', fontsize=TAM['texto'])
-if args.ref_step is not None and t0 <= args.ref_step <= t1:
-    y_txt = ax[2].get_ylim()[0] + 0.85 * np.diff(ax[2].get_ylim())[0]
-    ax[2].text(args.ref_step + 0.2, y_txt, 'Reference step', fontsize=TAM['texto'])
+y_txt = ax[2].get_ylim()[0] + 0.85 * np.diff(ax[2].get_ylim())[0]     # no alto do painel de u: livre
+for te, txt in ((t_mpc, 'MPC on'), (args.ref_step, 'Reference step')):
+    if te is not None and t0 <= te <= t1:
+        ax[2].text(te + 0.2, y_txt, txt, fontsize=TAM['texto'])
 for a in ax:
     eventos(a)
 ax[2].set_xlim(t0, t1); ax[2].set_xlabel('Time [s]')
@@ -114,17 +133,15 @@ fig.savefig(prefixo + '_fig2.png', dpi=150)
 fig.savefig(prefixo + '_fig2.pdf')
 
 fig, ax = plt.subplots(2, 1, figsize=TAM['fig3'], sharex=True)
-ax[0].semilogy(t[sel], L['t_calc'][sel], color=COR, lw=1.0 * E, label=NOME)
+for i, (d, rot) in enumerate(zip(D, ROT)):
+    c = CORES[i % len(CORES)]
+    ax[0].semilogy(*serie(d, 't_calc'), color=c, lw=1.0 * E, label=rot)
+    ax[1].step(*serie(d, 'n_qp'), where='post', color=c, lw=1.0 * E)
 ax[0].axhline(1e3 * Ts, color='0.5', ls='--', lw=1 * E, label='Ts')
 ax[0].set_title('(a) Computation time'); ax[0].set_ylabel('t_c [ms]')
 ax[0].set_ylim(1, 100)
-ax[1].step(t[sel], L['n_it'][sel], where='post', color=COR, lw=1.0 * E)
-ax[1].set_ylabel('solver iterations', color=COR)
-b = ax[1].twinx()
-b.step(t[sel], L['n_qp'][sel], where='post', color=COR2, lw=1.0 * E)
-b.set_ylabel('QPs per sample', color=COR2); b.grid(False)
-b.set_ylim(0, max(1, L['n_qp'][sel].max()) + 0.5)
-ax[1].set_title('(b) Solver effort')
+ax[1].set_title('(b) QPs per sample'); ax[1].set_ylabel('QPs')
+ax[1].set_ylim(0, max(serie(d, 'n_qp')[1].max() for d in D) + 0.5)
 for a in ax:
     eventos(a)
 ax[1].set_xlim(t0, t1); ax[1].set_xlabel('Time [s]')
@@ -135,7 +152,9 @@ fig.tight_layout(rect=(0, 0, 1, 0.92 if args.coluna else 0.96), pad=0.3 if args.
 fig.savefig(prefixo + '_fig3.png', dpi=150)
 fig.savefig(prefixo + '_fig3.pdf')
 
-tc = L['t_calc'][sel]
-print(f'{NOME}: t_c médio {tc.mean():.2f} ms, máx {tc.max():.2f} ms, estouros {int(L["estouros"][sel].max())}, '
-      f'QPs/amostra {L["n_qp"][sel].mean():.2f}, MPC ligado em {t_mpc if t_mpc is None else round(float(t_mpc), 2)} s')
+for d, rot in zip(D, ROT):
+    L, s = d['L'], d['sel']
+    print(f'{rot}: t_c médio {L["t_calc"][s].mean():.2f} ms, máx {L["t_calc"][s].max():.2f} ms, '
+          f'estouros {int(L["estouros"][s].max())}, QPs/amostra {L["n_qp"][s].mean():.2f}, '
+          f'MPC ligado em {d["t_mpc"] if d["t_mpc"] is None else round(float(d["t_mpc"]), 2)} s')
 print(prefixo + '_fig2.png', prefixo + '_fig3.png')
