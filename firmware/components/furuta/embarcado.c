@@ -150,14 +150,15 @@ static int resumo(const config *c, char *buf, int n)
                     "mpc: solver=%s Np=%d horizonte=%.3f discretizacao=%s Q=%g,%g,%g,%g Rdu=%g u=[%.3f,%.3f] peso_exp=%.2f "
                     "l_max=%d theta1=[%.3f,%.3f]\n"
                     "fisico: L1=%.4f l2=%.4f m2=%.5f I2=%.4e mu2=%.4e\n"
-                    "ensaio: Ts=%.3f duracao=%.1f modo=%s lado=%d lado_auto=%d vies=%+.4f comp_atraso_ms=%.0f impulso=%.0f/%.0f estimador=%d\n"
+                    "ensaio: Ts=%.3f duracao=%.1f modo=%s lado=%d lado_auto=%d vies=%+.4f comp_atraso_ms=%.0f avanco=%.0fms/%.0f impulso=%.0f/%.0f estimador=%d\n"
                     "trim: liga=%d tau=%.1f max=%.3f janela=%.3f valor=%+.4f rampa=%.1f\n"
                     "inclinacao: pontos=%d grava=%.1f amplitude=%.2f ciclos=%d seno=%+.4f cosseno=%+.4f\n"
                     "excita: duracao=%.1f amplitude=%.2f f=[%.2f,%.2f] componentes=%d curso=%.2f",
                     m->solver == MPC_ACADOS ? "acados" : "chronos", m->Np, (double)m->horizonte, modelo_disc_nome(m->discretizacao), (double)m->Q[0], (double)m->Q[1], (double)m->Q[2], (double)m->Q[3],
                     (double)m->Rdu, (double)m->u_min, (double)m->u_max, (double)m->peso_exp, m->l_max,
                     (double)m->theta1_min, (double)m->theta1_max, c->f.L1, c->f.l2, c->f.m2, c->f.I2, c->f.mu2, e->Ts,
-                    e->duracao, e->equilibrio ? "equilibrio" : "swingup", e->lado, e->lado_auto, e->subida_vies, e->comp_atraso_ms, e->impulso_a,
+                    e->duracao, e->equilibrio ? "equilibrio" : "swingup", e->lado, e->lado_auto, e->subida_vies, e->comp_atraso_ms, e->lead_braco_ms,
+                    e->lead_a_max, e->impulso_a,
                     e->impulso_ms, e->estimador, e->trim, e->trim_tau, e->trim_max, e->trim_janela, e->trim_valor, e->trim_rampa,
                     e->incl_pontos, e->incl_grava, e->incl_amplitude, e->incl_ciclos, e->incl_seno, e->incl_cosseno,
                     e->exc_duracao, e->exc_amplitude, e->exc_f_min, e->exc_f_max, e->exc_componentes, e->exc_curso);
@@ -273,6 +274,8 @@ static const char *roda_ensaio(int modo)
     if (modo == 1) config_degrau_sim(&cfg);       // degrau_graus: degrau de θ1 na metade da duração (também no real)
     int ts_ms = (int)lround(e->Ts * 1e3);
     controle_assina_amostra(s_tarefa_mpc, ts_ms);
+    // avanço no comando do motor (atraso do braço); só em malha fechada, desligado no fim
+    controle_avanco(modo == 1 ? (float)(e->lead_braco_ms * 1e-3) : 0.0f, (float)e->lead_a_max);
     ulTaskNotifyTake(pdTRUE, 0);
 
     s_fase = modo == 1 ? FASE_ESPERA : FASE_SECO;
@@ -463,6 +466,7 @@ static const char *roda_ensaio(int modo)
         s_ultimo = r;
         taskEXIT_CRITICAL(&s_mux_res);
     }
+    controle_avanco(0.0f, 0.0f);
     saida_aviso("fim do ensaio: %s (%.1f s, %u estouros)%s", motivo, k * e->Ts, estouros,
                 desligou ? "; driver desligado (braço solto: refaça o homing)" : "");
     return motivo;

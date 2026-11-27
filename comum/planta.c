@@ -34,7 +34,7 @@ void planta_cria(planta *p, const config *cfg)
     p->q = e->bits_enc > 0 ? 2 * PI / (1 << e->bits_enc) : 0;
     p->ppr = e->passos_rev > 0 ? e->passos_rev / (2 * PI) : 0;
     p->th1_med = p->th1c = p->x[0];
-    p->v_fw = p->x[2];
+    p->v_fw = p->vm_ant = p->x[2];
     p->ws = 2 * PI * e->f_motor;                 /* ressonância do rotor (0 = braço rígido) */
 }
 
@@ -67,11 +67,21 @@ void planta_passo(planta *p, double a)
         }
         if (e->v_max_fw > 0) v = fmax(-e->v_max_fw, fmin(e->v_max_fw, v));
         p->v_fw = v;
-        if (p->ws <= 0) {                        /* braço rígido: segue a velocidade comandada */
+        /* ensaio.lead_braco_ms: o motor recebe v + lead·a (o firmware faz o mesmo, controle.c) */
+        double vm = v + e->lead_braco_ms * 1e-3 * (v - v0) * 1e3;
+        if (e->lead_braco_ms > 0 && e->lead_a_max > 0)   /* sem saltos: a velocidade do motor muda no máximo isto */
+            vm = fmax(p->vm_ant - e->lead_a_max * 1e-3, fmin(p->vm_ant + e->lead_a_max * 1e-3, vm));
+        p->vm_ant = vm;
+        if (p->ws <= 0 && e->tau_braco > 0) {    /* braço com atraso de 1ª ordem até a velocidade dos passos */
+            double th_ant = x[1], ar = (vm - x[2]) / e->tau_braco;
+            modelo_passo_acel(&p->m, x, ar, 1e-3, 1);
+            prende(p, x, th_ant, ar);
+            p->th1c += vm * 1e-3;                /* os passos (θ1 medido) seguem o comando, o braço não */
+        } else if (p->ws <= 0) {                 /* braço rígido: segue a velocidade comandada */
             double th_ant = x[1];
-            modelo_passo_acel(&p->m, x, (v - v0) * 1e3, 1e-3, 1);
-            prende(p, x, th_ant, (v - v0) * 1e3);
-            x[2] = v;
+            modelo_passo_acel(&p->m, x, (vm - x[2]) * 1e3, 1e-3, 1);
+            prende(p, x, th_ant, (vm - x[2]) * 1e3);
+            x[2] = vm;
             p->th1c = x[0];
         } else {                                 /* rotor = mola até a posição dos passos (ressonância) */
             for (int i = 0; i < 10; i++) {

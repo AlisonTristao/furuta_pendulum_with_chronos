@@ -15,7 +15,7 @@ typedef struct {
     double xm[4];             /* o que o firmware mede: θ1 em passos, θ2 do encoder, dθ1 comandada, dθ2 do observador */
     double fila[256];         /* comando por ms (atraso) */
     long tms;
-    double th_est, w_est, q, ppr, th1_med, th1c, v_fw, ws;
+    double th_est, w_est, q, ppr, th1_med, th1c, v_fw, ws, vm_ant;
     unsigned long long rng;
 } planta;
 

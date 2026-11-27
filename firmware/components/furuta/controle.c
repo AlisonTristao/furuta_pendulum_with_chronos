@@ -60,6 +60,10 @@ static int s_cont_amostra = 0;
 
 // ------------------------------------------------------------- estado da malha (só núcleo 1)
 static float s_v = 0.0f;               // velocidade comandada do braço (rad/s)
+// Avanço no comando do motor (ensaio.lead_braco_ms): o braço segue os passos com atraso de 1ª ordem (~12 ms nos
+// dados de 26/11), então no ensaio o motor recebe v + lead·a, com a variação limitada a s_lead_amax.
+static volatile float s_lead = 0.0f, s_lead_amax = 0.0f;
+static float s_vm = 0.0f;              // velocidade que o motor recebeu (rad/s)
 static int64_t s_t_pronto = 0;         // última vez que a malha não estava em PRONTO (us)
 static int32_t s_offset = 0;           // passos em theta1 = 0
 // Passos perdidos: o homing acha as chaves de novo; o centro novo menos o anterior (s_offset) é o que o motor
@@ -271,6 +275,7 @@ static void tarefa(void *arg)
         if (flt && stepper_habilitado()) falha("DRV8825_FAULT");
         int64_t agora = esp_timer_get_time();
         if (s_estado != EST_PRONTO) s_t_pronto = agora;   // conta o tempo parado em PRONTO
+        const float v_ant = s_v;                          // para o avanço: a = (s_v - v_ant) / dt
 
         switch (s_estado) {
         case EST_HOMING: {
@@ -346,7 +351,17 @@ static void tarefa(void *arg)
 
         if (s_v > V_MAX) s_v = V_MAX;
         if (s_v < -V_MAX) s_v = -V_MAX;
-        stepper_velocidade(s_v);
+        {
+            float vm = s_v;
+            if (s_estado == EST_RODANDO && s_lead > 0.0f) {
+                vm = s_v + s_lead * (s_v - v_ant) / dt;
+                if (s_lead_amax > 0.0f) vm = rampa(s_vm, vm, s_lead_amax * dt);
+                if (vm > V_MAX) vm = V_MAX;
+                if (vm < -V_MAX) vm = -V_MAX;
+            }
+            s_vm = vm;
+            stepper_velocidade(vm);
+        }
 
         leitura_t x = {theta1, encoder_angulo(), s_v, encoder_velocidade()};
         // excitação (mov 3): grava θ2 lido neste ms e a velocidade que sai agora, sem o atraso de uma tarefa
@@ -411,6 +426,12 @@ bool controle_fim_pos(void) { return s_fim_pos; }
 bool controle_falha_driver(void) { return s_flt; }
 float controle_meio_curso(void) { return s_meio_curso; }
 float controle_limite(void) { return s_limite; }
+
+void controle_avanco(float lead_s, float a_max)
+{
+    s_lead_amax = a_max;
+    s_lead = lead_s;
+}
 
 void controle_leitura(leitura_t *x)
 {

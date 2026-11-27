@@ -26,6 +26,11 @@ typedef struct {
     double passos_rev;                            /* só na simulação: micropassos por volta (θ1 em passos inteiros; 0 = ideal) */
     double a_max_fw, v_max_fw, limite_fw;
     double f_motor, zeta_motor;
+    double tau_braco;                             /* só na simulação: o braço segue a velocidade dos passos com atraso de
+                                                     1ª ordem [s] (0 = na hora). Real 26/11: ~10-20 ms */
+    double lead_braco_ms;                         /* firmware e sim: avanço no comando do motor, v + lead·a, que desfaz um
+                                                     atraso de 1ª ordem do braço desse tamanho [ms] (0 = sem) */
+    double lead_a_max;                            /* com o avanço: |variação| da velocidade do motor [rad/s²] (0 = sem) */
     double esc_L1, esc_l2, esc_I2;                /* só na simulação: a planta tem L1, l2, I2 vezes estes (1 = igual ao modelo) */
     double mu2_planta;                            /* só na simulação: atrito viscoso do pêndulo na planta (0 = o do modelo) */
     double ripple_passo;                          /* só na simulação: erro do micropasso, fração do passo inteiro (com f_motor > 0) */
