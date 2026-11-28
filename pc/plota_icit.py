@@ -102,6 +102,18 @@ def eventos(a):
             a.axvline(te, color='0.4', ls=':', lw=1 * E)
 
 
+def ncol_leg(a):
+    # uma linha até 5 itens; acima disso, duas linhas
+    n = len(a.get_legend_handles_labels()[0])
+    return n if n <= 5 else int(np.ceil(n / 2))
+
+
+def folga_leg(a):
+    # espaço a mais no topo quando a legenda tem duas linhas
+    n = len(a.get_legend_handles_labels()[0])
+    return 0 if ncol_leg(a) >= n else (0.035 if args.coluna else 0.025)
+
+
 def serie(d, nome):
     return d['t'][d['sel']], d['L'][nome][d['sel']]
 
@@ -134,9 +146,9 @@ for te, txt in ((t_mpc, 'MPC on'), (args.ref_step, 'θ1 step')):
 for a in ax:
     eventos(a)
 ax[2].set_xlim(t0, t1); ax[2].set_xlabel('Time [s]')
-fig.legend(*ax[0].get_legend_handles_labels(), loc='upper center', ncol=len(ax[0].get_legend_handles_labels()[0]), frameon=False,
+fig.legend(*ax[0].get_legend_handles_labels(), loc='upper center', ncol=ncol_leg(ax[0]), frameon=False,
            handlelength=1.5 if args.coluna else 2.0, borderpad=0.1 if args.coluna else 0.4)
-fig.tight_layout(rect=(0, 0, 1, 0.95 if args.coluna else 0.97), pad=0.3 if args.coluna else 1.08,
+fig.tight_layout(rect=(0, 0, 1, (0.95 if args.coluna else 0.97) - folga_leg(ax[0])), pad=0.3 if args.coluna else 1.08,
                  h_pad=0.4 if args.coluna else None)
 fig.savefig(prefixo + '_fig2.png', dpi=150)
 fig.savefig(prefixo + '_fig2.pdf')
@@ -154,9 +166,9 @@ ax[1].set_ylim(0, max(serie(d, 'n_qp')[1].max() for d in D) + 0.5)
 for a in ax:
     eventos(a)
 ax[1].set_xlim(t0, t1); ax[1].set_xlabel('Time [s]')
-fig.legend(*ax[0].get_legend_handles_labels(), loc='upper center', ncol=len(ax[0].get_legend_handles_labels()[0]), frameon=False,
+fig.legend(*ax[0].get_legend_handles_labels(), loc='upper center', ncol=ncol_leg(ax[0]), frameon=False,
            handlelength=1.5 if args.coluna else 2.0, borderpad=0.1 if args.coluna else 0.4)
-fig.tight_layout(rect=(0, 0, 1, 0.92 if args.coluna else 0.96), pad=0.3 if args.coluna else 1.08,
+fig.tight_layout(rect=(0, 0, 1, (0.92 if args.coluna else 0.96) - folga_leg(ax[0])), pad=0.3 if args.coluna else 1.08,
                  h_pad=0.4 if args.coluna else None)
 fig.savefig(prefixo + '_fig3.png', dpi=150)
 fig.savefig(prefixo + '_fig3.pdf')
