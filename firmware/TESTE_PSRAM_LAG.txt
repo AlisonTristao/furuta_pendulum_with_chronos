@@ -1,0 +1,47 @@
+LAG NO DASHBOARD DURANTE O CONTROLE - PLANO DE TESTE (PSRAM)
+Anotado em 2026-11-25. Nada foi alterado no firmware nem regravado.
+
+SINTOMA
+- TraceView roda liso com o controle parado. Quando o controle roda, dá "lagadas".
+- Lagou tambem em furuta -dry e furuta -sim (sem motor): a ISR dos passos NAO e a causa.
+
+O QUE JA FOI MEDIDO (read_btp_traffic, ensaio de 21:25)
+- Topico controle (0x0101, 50 Hz, esperado 20 ms): chegadas com intervalos de 4 a 47 ms
+  (24,15,47,14,4,19,29,7,31,13,23,17). Atraso de ~2 periodos seguido de rajada.
+- sensores (0x0102) sai no mesmo instante do controle: os dois saem em lote.
+- Nao houve buraco longo. E jitter, nao congelamento.
+- 0 estouros do MPC nos ensaios (log). Assinaturas sem rate limit (50 Hz concedidos).
+- So hora de chegada no PC: nao separa atraso do firmware de atraso da rede
+  (payload criptografado, nao da para ler o "t" interno).
+
+ARQUITETURA RELEVANTE
+- Nucleo 0: malha 1 kHz (prio max-2), comms TraceKit (prio 10), shell, tarefa telemetria (prio 4),
+  pilha Wi-Fi/lwIP.
+- Nucleo 1: so o MPC (embarcado.c, prio max-2). Telemetria do controle: MPC -> fila -> tarefa
+  telemetria -> device().publish(controle_).
+
+HIPOTESE PRINCIPAL: PSRAM
+- Commit 6852023 mandou buffers do Wi-Fi/lwIP e da TraceKit para a PSRAM
+  (sdkconfig.defaults linhas 44-50: CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y).
+- O MPC usa RAM interna para dados, mas o codigo do acados roda da flash via cache.
+  Na S3, flash e PSRAM dividem o cache externo: com o MPC rodando e errando no cache, os acessos
+  do Wi-Fi a PSRAM esperam -> envio atrasado e em lote.
+- Nao provado.
+
+OUTROS SUSPEITOS
+- Lock de heap compartilhado ou secao critica longa.
+- Tarefa telemetria (prio 4, nucleo 0) preemptada pela malha de 1 kHz.
+
+TESTES (nesta ordem)
+1. Medir sem mudar comportamento: contador de atraso (maior intervalo entre publish e envio)
+   na comms/telemetria, exibido no furuta -status. Diz se o atraso esta no firmware ou na rede.
+2. Rodar -dry, -sim e -start com o dashboard aberto e comparar com o contador.
+3. Reflash: remover CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP (Wi-Fi/lwIP na RAM interna) e repetir
+   -dry. Se o lag sumir, e a PSRAM. Custo: RAM interna apertada (motivo do commit 6852023).
+   Perguntar antes de regravar.
+4. Se lembrar: o lag ja existia antes do commit 6852023? Confirma/descarta sem regravar.
+
+SE FOR A PSRAM (ideias)
+- Wi-Fi/lwIP na interna e so os buffers da TraceKit na PSRAM; reduzir buffers do Wi-Fi.
+- Colocar o codigo quente do MPC em IRAM.
+- Aumentar o cache da PSRAM/flash (CONFIG_ESP32S3_DATA_CACHE_*), se houver margem.
