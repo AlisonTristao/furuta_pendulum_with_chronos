@@ -1,0 +1,15 @@
+### furuta -grava_info
+[33mfuruta[39m [34m-grava_info[0m
+! G gravando 0
+! G rapida 29986 1000 t theta1 theta2 dtheta1 dtheta2 a_cmd
+! G lenta 1500 0.020000 t theta1 theta2 dtheta1 dtheta2 u a t_calc n_qp n_it estouros trim
+! G taxa 1000
+! G cfg mpc: solver=chronos Np=6 horizonte=0.800 discretizacao=zoh Q=10,500,5,1 Rdu=1300 u=[-2.500,2.500] peso_exp=1.50 l_max=5 theta1=[-1.481,1.481]
+! G cfg fisico: L1=0.0710 l2=0.1078 m2=0.01410 I2=3.1032e-07 mu2=7.5882e-05
+! G cfg ensaio: Ts=0.020 duracao=30.0 modo=swingup lado=1 lado_auto=1 vies=+0.0000 comp_atraso_ms=20 impulso=50/300 estimador=1
+! G cfg trim: liga=0 tau=10.0 max=0.060 janela=0.150 valor=+0.0357 rampa=2.0
+! G cfg inclinacao: pontos=4 grava=5.0 amplitude=1.00 ciclos=3 seno=+0.0136 cosseno=-0.0111
+! G cfg excita: duracao=10.0 amplitude=0.80 f=[0.50,3.00] componentes=10 curso=0.80
+! G fim
+! [32mfuruta -grava_info: success[0m
+furuta> furuta> 

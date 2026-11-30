@@ -1,0 +1,50 @@
+### furuta -status
+[33mfuruta[39m [34m-status[0m
+! operação livre
+! malha IDLE  | ensaio PARADO | fim_neg 0 fim_pos 0 nFAULT 0 | encoder AS5600
+! θ1 0.5262 θ2 -3.1362 dθ1 0.000 dθ2 -0.071 | meio curso 1.7308 limite 1.5808
+! driver 40.50 °C (termopar: ok)
+! [32mfuruta -status: success[0m
+furuta> furuta> 
+### furuta -auto
+[33mfuruta[39m [34m-auto[0m
+! auto: iniciado; andamento no log (furuta -stop interrompe)
+! [32mfuruta -auto: success[0m
+furuta> furuta> 
+### 
+
+! auto: θ2 = π (pêndulo parado embaixo, 1.0 s esperando); homing...
+furuta> furuta> 
+! passos perdidos desde o último homing: -8 (-0.90°) - o driver desligou no meio: o braço pode ter sido mexido
+! pronto: meio curso 1.7347 rad, limite de software ±1.5847 rad
+! varredura da inclinação: 1 posições em θ1 = ±1.21 rad; excitação 13.2 rad/s² x 3 ciclos de 0.696 s (pêndulo até 1.00 rad sem atrito, braço ±0.32 rad); 5.0 s gravados em cada
+furuta> furuta> 
+### 
+
+!   θ1 -0.002 rad: amplitude 0.587 rad, centro -0.0069 rad (-0.39°), 10 trincas
+! zero do θ2 pelo centro da oscilação em θ1 = -0.002: corrigido em +0.0068 rad (+0.39°)
+! -auto: lado +1 (sobe por +π) pelo sinal do offset (ensaio.lado_auto); offset do topo +0.0240 rad (+1.38°); start
+! esperando o pêndulo parado embaixo (1 s)
+! controle ligado: esperando a condição de partida
+! auto: terminado
+furuta> furuta> 
+! zero do θ2 da calibração mantido (o repouso difere -0.13°)
+! controle ligado (1 amostras na criação), driver 41.5 °C
+mpc: solver=chronos Np=6 horizonte=0.800 discretizacao=zoh Q=30,500,1,5 Rdu=825 u=[-1.500,1.500] peso_exp=1.50 l_max=5 theta1=[-1.485,1.485]
+fisico: L1=0.0791 l2=0.1078 m2=0.01410 I2=1.9036e-05 mu2=1.4094e-04
+ensaio: Ts=0.020 duracao=30.0 modo=swingup lado=1 lado_auto=1 vies=+0.0000 comp_atraso_ms=20 impulso=100/200 estimador=1
+trim: liga=0 tau=10.0 max=0.060 janela=0.150 valor=+0.0240 rampa=2.0
+inclinacao: pontos=1 grava=5.0 amplitude=1.00 ciclos=
+furuta> furuta> 
+### 
+
+
+### 
+
+
+### 
+
+! subida: impulso 200 ms, energia 0.071, θ1 +0.974 θ2 +3.680 dθ1 +2.00 dθ2 -0.33 na passagem; topo em 0.50 s; zero da oscilação (repouso +0.13°)
+! equilíbrio: 24.5 s no topo (81%), θ1 médio +0.086 rad (faixa -1.58..+1.42), rms θ2 1.57°, 5 quedas, 0 re-referências, 5.3 s em repouso (motor solto 0 vezes), driver 50.0 °C
+! fim do ensaio: fim da duração (30.0 s, 0 estouros); driver desligado (braço solto: refaça o homing)
+
