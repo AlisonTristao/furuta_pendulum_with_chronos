@@ -30,7 +30,7 @@ SOLVERS = {
 
 
 def roda(exe, extra, semente, dur, tmp):
-    csv = os.path.join(tmp, f"{exe}_{semente}.csv")
+    csv = os.path.join(tmp, f"{exe[:-4]}_{semente}.csv")
     args = [os.path.join(AQUI, exe), INI, csv, f"ensaio.duracao={dur}", f"sim.semente={semente}"]
     args += [f"{k}={v}" for k, v in CUSTO.items()] + extra
     out = subprocess.run(args, cwd=AQUI, capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
@@ -45,7 +45,7 @@ def main(argv):
     for a in it:
         if a == "-n": n = int(next(it))
         elif a == "-d": dur = float(next(it))
-    tmp = tempfile.mkdtemp(prefix="compara_")
+    tmp = os.path.join(AQUI, "resultados", "csv"); os.makedirs(tmp, exist_ok=True)   # fig_compara.py lê daqui
     linhas = ["| solver | subiu | captura [s] | topo [%] | rms θ2 [°] | rms Δu | t_calc médio [ms] | t_calc máx [ms] |",
               "|---|---|---|---|---|---|---|---|"]
     for nome, (exe, extra) in SOLVERS.items():

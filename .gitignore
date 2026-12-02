@@ -32,3 +32,4 @@ lixeira/pc_csv/
 
 # Gerado pelo CMake do firmware
 firmware/components/furuta/furuta_ini.c
+simulacao/resultados/csv/
