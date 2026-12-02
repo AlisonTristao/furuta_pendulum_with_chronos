@@ -1,6 +1,6 @@
 """Baixa o último ensaio gravado na PSRAM do ESP32 (firmware/components/furuta/gravador.c) e salva um .mat.
 
-    python pc/baixa_ensaio.py [alvo] [-o saida.mat]
+    python ensaio_real/baixa_ensaio.py [alvo] [-o saida.mat]
 
 alvo: furuta.local (padrão; TCP, cifrado com a chave firmware/data/furuta.key) ou a porta serial (COM8). O TraceView
 precisa soltar o link antes (Desconectar no card do dispositivo): a placa atende um cliente por vez.
@@ -19,10 +19,10 @@ t = 0 nas duas séries é a 1ª amostra do controle.
 Pelo TraceView, sem desconectá-lo (a ferramenta MCP run_terminal_script manda os comandos pela conexão dele e grava as
 respostas num arquivo, cada uma depois de uma linha "### <comando>"):
   1. run_terminal_script lines ["furuta -grava_info"], until "G fim|G erro", path <info.txt>
-  2. python pc/baixa_ensaio.py --comandos <info.txt>   -> a lista JSON dos furuta -dump (lines do passo 3)
+  2. python ensaio_real/baixa_ensaio.py --comandos <info.txt>   -> a lista JSON dos furuta -dump (lines do passo 3)
   3. run_terminal_script com essa lista, until "dump: (success|fail)", path <dump.txt> (em partes de algumas centenas de
      linhas, append true a partir da 2ª)
-  4. python pc/baixa_ensaio.py --transcricao <info.txt>,<dump.txt> -o saida.mat
+  4. python ensaio_real/baixa_ensaio.py --transcricao <info.txt>,<dump.txt> -o saida.mat
 """
 import json
 import argparse
@@ -172,7 +172,7 @@ def baixa_serie(placa, serie, n, campos):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("alvo", nargs="?", default="furuta.local", help="furuta.local (TCP) ou COMx")
-    ap.add_argument("-o", "--saida", help="arquivo .mat (padrão: pc/ensaios/swingup_<data>.mat)")
+    ap.add_argument("-o", "--saida", help="arquivo .mat (padrão: ensaio_real/ensaios/swingup_<data>.mat)")
     ap.add_argument("--chave", help="arquivo de chave do TCP (padrão firmware/data/furuta.key)")
     ap.add_argument("--sem-rapida", action="store_true", help="só a série lenta (link lento: BLE)")
     ap.add_argument("--comandos", metavar="INFO",

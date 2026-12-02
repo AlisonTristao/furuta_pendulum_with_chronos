@@ -1,4 +1,4 @@
-// Gravador do ensaio na PSRAM, para baixar depois do ensaio (pc/baixa_ensaio.py -> .mat). A telemetria ao vivo
+// Gravador do ensaio na PSRAM, para baixar depois do ensaio (ensaio_real/baixa_ensaio.py -> .mat). A telemetria ao vivo
 // (tópico controle, 50 Hz, pelo Wi-Fi) perde amostras quando a fila enche e chega em rajadas; aqui fica tudo.
 //
 // Duas séries, desde a 1ª amostra do controle (t = 0, a mesma do tópico controle) até o fim do ensaio:

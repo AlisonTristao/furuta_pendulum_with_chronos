@@ -8,7 +8,7 @@ código do controlador roda no simulador do PC e no firmware.
 A operação é pelo [TraceView](https://github.com/AlisonTristao/TraceView): comandos num terminal e gráficos ao vivo,
 pelo protocolo BTP numa única USB.
 
-![Ensaio real contra a simulação](pc/resultados/real_vs_sim.png)
+![Ensaio real contra a simulação](ensaio_real/resultados/real_vs_sim.png)
 
 ---
 
@@ -87,7 +87,7 @@ horizonte, (A, B) vem da discretização com ρ congelado:
 
 O código está em [comum/modelo.c](comum/modelo.c).
 
-**Parâmetros identificados** (pêndulo real, [pc/furuta.ini](pc/furuta.ini)):
+**Parâmetros identificados** (pêndulo real, [comum/furuta.ini](comum/furuta.ini)):
 
 | | valor | origem |
 |---|---|---|
@@ -143,7 +143,7 @@ cmake -S firmware/extern/acados -B firmware/extern/acados/build -G "MinGW Makefi
 cmake --build firmware/extern/acados/build --target install
 python -m venv .venv && .venv/Scripts/pip install -e firmware/extern/acados/interfaces/acados_template
 .venv/Scripts/python comum/acados/gera.py --N 6      # o mesmo Np do furuta.ini
-cd pc && mingw32-make sim_acados.exe analise_planos.exe
+cd simulacao && mingw32-make sim_acados.exe analise_planos.exe
 sim_acados.exe furuta.ini saida.csv mpc.solver=acados
 ```
 
@@ -301,7 +301,7 @@ compensação, warm start, predição, rollout, QP (e as etapas internas do CHRO
 
 ## Configuração (furuta.ini)
 
-[pc/furuta.ini](pc/furuta.ini) é a fonte única da configuração. Ele é **embutido no firmware** na compilação e é
+[comum/furuta.ini](comum/furuta.ini) é a fonte única da configuração. Ele é **embutido no firmware** na compilação e é
 lido pelo simulador. Cada chave tem um comentário com a origem do valor e os testes que a justificam.
 
 - `[fisico]`: parâmetros do pêndulo.
@@ -309,14 +309,14 @@ lido pelo simulador. Cada chave tem um comentário com a origem do valor e os te
 - `[ensaio]`: Ts, duração, modo (swing-up ou só equilíbrio), impulso inicial, estimador, compensação do atraso.
 - `[sim]`: só o simulador (planta calibrada nos ensaios reais, atrito seco, ruído, atraso).
 
-[pc/artigo.ini](pc/artigo.ini) tem o pêndulo e a configuração do artigo.
+[simulacao/artigo.ini](simulacao/artigo.ini) tem o pêndulo e a configuração do artigo.
 
 ## Simulador no PC
 
 Requer gcc e make (MinGW-w64 no Windows: `mingw32-make`).
 
 ```
-cd pc
+cd simulacao
 make                                        # sim.exe (double) e sim_f.exe (float, como no ESP32)
 ./sim.exe furuta.ini saida.csv              # malha fechada com o controlador do firmware
 ./sim.exe furuta.ini saida.csv mpc.Np=8     # sobrescreve chaves na linha de comando
@@ -324,7 +324,7 @@ make                                        # sim.exe (double) e sim_f.exe (floa
 
 Com `ensaio.embarcado = 1`, o simulador reproduz o firmware (atraso fixo de um período, mesmo `controlador.c`). A
 simulação é sensível às condições iniciais: compare configurações com várias sementes usando
-[pc/sim_estat.py](pc/sim_estat.py). [pc/graficos.py](pc/graficos.py) plota um CSV. [pc/regressao.py](pc/regressao.py)
+[simulacao/sim_estat.py](simulacao/sim_estat.py). [ensaio_real/graficos.py](ensaio_real/graficos.py) plota um CSV. [ensaio_real/regressao.py](ensaio_real/regressao.py)
 ajusta os parâmetros físicos a partir de ensaios reais.
 
 ## Organização do código
@@ -337,7 +337,15 @@ comum/                 controlador em C99, compartilhado PC/firmware
   estimador.c          estimador de dθ2
   controlador.c        um passo do controle: estimador + compensação + MPC
   config.c             leitura do .ini
-pc/                    simulador e scripts de análise
+  furuta.ini           configuração (embutida no firmware, lida pelo PC)
+  acados/              gera.py + código gerado do acados (o do firmware)
+simulacao/             CHRONOS x acados com o mesmo custo (sim.c, analise_planos.c, mede_heap.c, sim_estat.py)
+  acados_N40/          acados gerado com N40 uniforme (gera.py --N 40)
+  chronos_canonico/    referência do CHRONOS original (ver PLANO.md)
+ensaio_real/           pêndulo real pelo PC: ext_ctl.c, ensaio_ext.py, baixa_ensaio.py, figuras, regressão
+ensaios/               .mat dos ensaios reais
+artigo/                texto do artigo
+lixeira/               o que saiu da organização (não compila com o resto)
 firmware/
   src/main.cpp         a camada TraceKit: comandos, tópicos, ligação com o TraceView
   components/furuta/   núcleo em C: malha de 1 kHz, motor, encoder, homing, ensaio, bench, ident, operações
@@ -351,6 +359,6 @@ Para mexer na comunicação, só se edita o `main.cpp`. Para mexer no controle, 
 
 ## Resultados
 
-Ensaios reais de swing-up (30 s cada) em [pc/resultados/metricas_swingup.md](pc/resultados/metricas_swingup.md).
+Ensaios reais de swing-up (30 s cada) em [ensaio_real/resultados/metricas_swingup.md](ensaio_real/resultados/metricas_swingup.md).
 Com estimador e compensação de 20 ms, o pêndulo sobe em ~2-6 s e fica 97-100% do tempo no topo, com RMS de θ2 entre
 0,6° e 1,5°. Sem eles, o controle ficava agressivo (4-9°, com quedas frequentes).

@@ -116,7 +116,7 @@ int gravador_info(char *buf, int n)
         k += snprintf(buf + k, n - k, "G cfg %.*s\n", len, p);
         p += len + (fim ? 1 : 0);
     }
-    if (k < n) k += snprintf(buf + k, n - k, "G fim\n");   // o pc/baixa_ensaio.py sabe que a resposta acabou
+    if (k < n) k += snprintf(buf + k, n - k, "G fim\n");   // o ensaio_real/baixa_ensaio.py sabe que a resposta acabou
     return k < n ? k : n - 1;
 }
 

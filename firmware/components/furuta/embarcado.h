@@ -31,12 +31,12 @@ typedef struct {
 
 typedef enum { FASE_PARADO, FASE_ESPERA, FASE_RODANDO, FASE_SECO, FASE_BENCH, FASE_SIM } fase_t;
 
-void embarcado_init(void);   // configuração padrão = pc/furuta.ini embutido; tarefa do MPC no núcleo 1
+void embarcado_init(void);   // configuração padrão = comum/furuta.ini embutido; tarefa do MPC no núcleo 1
 
-// "secao.chave=valor" (as mesmas chaves do pc/furuta.ini). false se a chave não existir, o valor for inválido ou
+// "secao.chave=valor" (as mesmas chaves do comum/furuta.ini). false se a chave não existir, o valor for inválido ou
 // um ensaio estiver rodando. Vale até o próximo boot (ou embarcado_config_padrao).
 bool embarcado_config(const char *par);
-void embarcado_config_padrao(void);    // volta ao pc/furuta.ini embutido
+void embarcado_config_padrao(void);    // volta ao comum/furuta.ini embutido
 // Resumo da configuração em uso (texto de uma linha por grupo). Devolve o tamanho escrito.
 int embarcado_config_texto(char *buf, int n);
 void embarcado_massa(double *m2, double *g);   // da configuração em uso (furuta -ident)
@@ -75,7 +75,7 @@ void embarcado_inclinacao_carrega(void);   // no boot, depois do device.begin():
 // benchmark do MPC com a configuração em uso e a planta simulada (não mexe no motor); modo 4 = simulação em tempo
 // real (furuta -sim): o controle do ensaio contra a planta calibrada do sim.exe, com telemetria (não mexe no motor).
 // Modo 5 = controle externo (furuta -ext): como o 1 (homing, partida, zero do θ2, duração, gravação), mas sem MPC
-// aqui: cada amostra k vai no tópico controle e o PC (pc/ext_ctl, pela ponte TCP do TraceView) devolve o θ̈1 pelo
+// aqui: cada amostra k vai no tópico controle e o PC (ensaio_real/ext_ctl, pela ponte TCP do TraceView) devolve o θ̈1 pelo
 // furuta -a, aplicado na amostra k+1. Na telemetria, t_calc = atraso amostra→comando [ms] e estouros = comandos
 // atrasados. EXT_MAX_SEM amostras seguidas sem comando novo encerram o ensaio.
 // Devolve NULL se ligou, ou o motivo da recusa.

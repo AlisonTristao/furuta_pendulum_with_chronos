@@ -85,7 +85,7 @@ typedef struct {
 
 /* Lê o arquivo (NULL = só padrões). Devolve 0 se ok; imprime chaves desconhecidas em stderr. */
 int config_le(const char *arquivo, config *c);
-/* Idem com o conteúdo do .ini na memória (firmware: o pc/furuta.ini embutido), sem imprimir nada; devolve -1 se
+/* Idem com o conteúdo do .ini na memória (firmware: o comum/furuta.ini embutido), sem imprimir nada; devolve -1 se
  * alguma chave não foi reconhecida (as outras são aplicadas). */
 int config_le_texto(const char *texto, size_t n, config *c);
 void config_imprime(const config *c);

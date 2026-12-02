@@ -1,7 +1,7 @@
 """Registra um ensaio da busca de sintonia: lê a transcrição que o TraceView gravou (run_terminal_script com o
 furuta -auto) e acrescenta uma linha em ensaios/busca_noite.csv.
 
-    python pc/busca_registra.py <transcricao.txt> "<rótulo da configuração>"
+    python ensaio_real/busca_registra.py <transcricao.txt> "<rótulo da configuração>"
 
 Tira das mensagens do firmware: passos perdidos no homing, temperatura do driver no início e no fim, tempo de subida,
 tempo e % no topo, faixa de θ1, rms θ2, quedas e o motivo do fim. Imprime a linha registrada.

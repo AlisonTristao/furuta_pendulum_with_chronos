@@ -109,7 +109,7 @@ def analisa(arq, m, atraso, L1g, L2g):
 
 
 def main(argv):
-    ini, atraso, arqs = "furuta.ini", 0.0, []
+    ini, atraso, arqs = "../comum/furuta.ini", 0.0, []
     it = iter(argv)
     for x in it:
         if x == "--ini": ini = next(it)

@@ -19,10 +19,13 @@ __pycache__/
 host/ensaios/
 
 # PC
-pc/*.exe
-pc/*.csv
-pc/ensaios/
-pc/obj_f/
+simulacao/*.exe
+simulacao/*.csv
+simulacao/obj_f/
+ensaio_real/*.exe
+ensaio_real/*.csv
+ensaio_real/ensaios/
+lixeira/pc_csv/
 
 # Editor
 .vscode/

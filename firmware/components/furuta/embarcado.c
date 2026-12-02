@@ -19,7 +19,7 @@
 
 #define PI_D 3.14159265358979323846
 
-extern const char furuta_ini[];               // pc/furuta.ini embutido (furuta_ini.c, gerado pelo CMake)
+extern const char furuta_ini[];               // comum/furuta.ini embutido (furuta_ini.c, gerado pelo CMake)
 
 void bench_roda(const config *cfg);           // bench.c
 

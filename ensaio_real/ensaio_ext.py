@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Ensaio do pêndulo real com o controlador no PC (furuta -ext), pela ponte TCP do TraceView, salvo em .mat.
 
-    python pc/ensaio_ext.py chronos [--duracao 10] [--nome teste] [secao.chave=valor ...]
-    python pc/ensaio_ext.py acados  [--duracao 10] [--nome teste] [secao.chave=valor ...]
+    python ensaio_real/ensaio_ext.py chronos [--duracao 10] [--nome teste] [secao.chave=valor ...]
+    python ensaio_real/ensaio_ext.py acados  [--duracao 10] [--nome teste] [secao.chave=valor ...]
 
 Antes: TraceView com a ponte ligada (Settings > Connections > Scripts), furuta conectado pelo link Serial,
 painel leve (o desenho dos gráficos atrasa as amostras) e o pêndulo pendurado parado.
-Faz o furuta -home, espera o READY (o driver desliga 10 s depois), roda o pc/ext_ctl(.exe | _acados.exe) e salva
+Faz o furuta -home, espera o READY (o driver desliga 10 s depois), roda o ensaio_real/ext_ctl(.exe | _acados.exe) e salva
 ensaios/<data>_<hora>_ext_<solver>[_nome].mat com as colunas do CSV do ext_ctl (vetores), a saída dele e o log.
 Os pares secao.chave=valor vão para o ext_ctl (por cima do furuta.ini e do que a placa manda), não para a placa.
 """
@@ -79,7 +79,7 @@ def main():
     csv_path = os.path.join(AQUI, base + ".csv")
     np_ = next((p.split("=")[1] for p in a.pares if p.startswith("mpc.Np=")), "6")
     exe = os.path.join(AQUI, ("ext_ctl_acados.exe" if np_ == "6" else f"ext_ctl_acados_N{np_}.exe") if a.solver == "acados" else "ext_ctl.exe")
-    cmd = [exe, os.path.join(AQUI, "furuta.ini"), csv_path, f"mpc.solver={a.solver}", *a.pares]
+    cmd = [exe, os.path.join(AQUI, "..", "comum", "furuta.ini"), csv_path, f"mpc.solver={a.solver}", *a.pares]
     print("rodando:", " ".join(os.path.basename(c) for c in cmd))
     p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=AQUI, timeout=600)
     saida = p.stdout + p.stderr

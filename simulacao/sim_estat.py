@@ -12,6 +12,7 @@ sem estimador erro ~1,0 rad/s e rug 5-6; com estimador erro ~0,2 e rug 0,2-0,7.
 import os, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ensaio_real"))
 import graficos as G
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -33,7 +34,7 @@ def rugosidade(D):
 def roda(csv, extra, dur):
     exe = next((x[4:] for x in extra if x.startswith("exe=")), "sim.exe")   # exe=sim_f.exe: controlador em float
     extra = [x for x in extra if not x.startswith("exe=")]
-    subprocess.run([os.path.join(AQUI, exe), os.path.join(AQUI, "furuta.ini"), csv, f"ensaio.duracao={dur}"]
+    subprocess.run([os.path.join(AQUI, exe), os.path.join(AQUI, "..", "comum", "furuta.ini"), csv, f"ensaio.duracao={dur}"]
                    + extra, cwd=AQUI, capture_output=True)
     D = G.le(csv); M = G.metricas(D)
     if M is not None:

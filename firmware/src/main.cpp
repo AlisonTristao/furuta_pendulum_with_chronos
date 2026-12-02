@@ -6,7 +6,7 @@
 //   furuta -start | -dry | -bench | -sim                       ensaio (embarcado.c): controle, a seco, benchmark, simulado
 //   furuta -stop                                               para o ensaio e interrompe a operação em andamento
 //   furuta -grava <hz> | -grava_info | -dump <0|1> <i0>        último ensaio gravado na PSRAM (gravador.c), baixado
-//                                                              pelo pc/baixa_ensaio.py (.mat)
+//                                                              pelo ensaio_real/baixa_ensaio.py (.mat)
 //   Operações (operacao.c: máquina de estados numa tarefa; o comando volta na hora, o andamento sai no log):
 //   furuta -home                                               homing pelos fins de curso
 //   furuta -auto                                               zera + homing + calibração + lado pelo offset + start
@@ -14,7 +14,7 @@
 //   furuta -inclina                                            varredura do braço: inclinação da mesa (inclina.c)
 //   furuta -calibra | -ident <l2>                              oscilação livre: zero do θ2 | I2, mu2 (ident.c)
 //   furuta -excita <n> | -excita_usa | -excita_grava | -excita_esquece   identificação do [fisico] (excitacao.c)
-//   ini -set <secao.chave=valor> | -show | -reset             configuração (chaves do pc/furuta.ini; listas com
+//   ini -set <secao.chave=valor> | -show | -reset             configuração (chaves do comum/furuta.ini; listas com
 //                                                              espaço: ini -set mpc.Q=10 100 5 1). Não é "cfg": esse
 //                                                              módulo é da TraceKit (configurações no NVS)
 //   pinos -entradas | -i2c | -motor                            teste de bancada (pinos.c)
@@ -159,7 +159,7 @@ public:
                  "furuta -sim: ensaio simulado em tempo real (planta da seção [sim]), com telemetria; sem motor")
             .add("ext", [] { return ext(); },
                  "furuta -ext: controle pelo PC (após o homing): espera a partida como o -start, publica cada amostra "
-                 "no tópico controle e aplica o furuta -a do PC (pc/ext_ctl.exe pela ponte TCP do TraceView, link "
+                 "no tópico controle e aplica o furuta -a do PC (ensaio_real/ext_ctl.exe pela ponte TCP do TraceView, link "
                  "Serial). Na telemetria, t_calc = atraso amostra->comando [ms] e estouros = comandos atrasados")
             .add("ext_cfg", [](uint8_t parte) { return ext_cfg(parte); },
                  "furuta -ext_cfg <parte>: configuração para o PC (ini -set da sessão, [fisico] e inclinação da flash, "
@@ -175,13 +175,13 @@ public:
                                  hz ? "" : " (desligada: só a do MPC)");
                 return uint8_t{RESULT_OK};
             }, "furuta -grava <hz>: taxa da gravação da malha na PSRAM (padrão 1000; 0 = só a do MPC). O último ensaio "
-               "fica gravado inteiro: pc/baixa_ensaio.py baixa e salva o .mat")
+               "fica gravado inteiro: ensaio_real/baixa_ensaio.py baixa e salva o .mat")
             .add("grava_info", [] { return grava_info(); },
                  "furuta -grava_info: o que está gravado (amostras, taxas, campos, configuração do ensaio)")
             .add("dump", [](uint8_t serie, uint32_t i0) { return dump(serie, i0); },
                  "furuta -dump <0|1> <i0>: bloco da série rápida (0) ou lenta (1) a partir da amostra i0, em base64 "
-                 "com CRC32 (para o pc/baixa_ensaio.py)");
-        c.module("ini", "Configuração do controle (chaves do pc/furuta.ini)")
+                 "com CRC32 (para o ensaio_real/baixa_ensaio.py)");
+        c.module("ini", "Configuração do controle (chaves do comum/furuta.ini)")
             .add("set", [](const char* par) { return set(par); },
                  "ini -set <secao.chave=valor>: ex. mpc.Np=8; listas com espaço: mpc.Q=10 100 5 1")
             .add("show", [] { return show(); }, "ini -show: configuração em uso")
@@ -189,7 +189,7 @@ public:
                 if (embarcado_ativo() || operacao_ocupada()) return err("tem um ensaio ou operação rodando");
                 embarcado_config_padrao();
                 return show();
-            }, "ini -reset: volta ao pc/furuta.ini embutido");
+            }, "ini -reset: volta ao comum/furuta.ini embutido");
         c.module("pinos", "Teste de bancada dos pinos")
             .add("entradas", [] {
                 pinos_entradas();
@@ -504,7 +504,7 @@ extern "C" void app_main(void) {
     controle_init();   // malha de 1 kHz e ISR dos passos no núcleo 0
     termopar_init();   // temperatura do driver (MAX6675), tarefa de 4 Hz no núcleo 0
     ESP_LOGI(TAG, "embarcado_init");
-    embarcado_init();  // configuração = pc/furuta.ini embutido; tarefa do MPC no núcleo 1
+    embarcado_init();  // configuração = comum/furuta.ini embutido; tarefa do MPC no núcleo 1
     operacao_init();   // tarefa das operações longas (home, auto, lote, calibrações) no núcleo 0
     saida_registra(saida_tracekit);
     ESP_LOGI(TAG, "device.begin (a USB passa para o TinyUSB)");

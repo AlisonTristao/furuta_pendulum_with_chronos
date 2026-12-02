@@ -4,7 +4,7 @@ driver cair abaixo de --abaixo (ou subir acima de --acima, com o motor parado n√
 
     python pc/serie_temp.py --abaixo 38 --n 2 --nome frio [secao.chave=valor ...]
 
-Alterna chronos e acados (n de cada), com o mesmo custo (os pares), pelo pc/ensaio_ext.py.
+Alterna chronos e acados (n de cada), com o mesmo custo (os pares), pelo ensaio_real/ensaio_ext.py.
 """
 import argparse, os, subprocess, sys, time
 
