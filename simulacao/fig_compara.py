@@ -95,7 +95,7 @@ D3 = []
 for (exe, extra), k in zip(SOLV_CMP, SEM):
     CMP.roda(exe, extra, k, 15, CSV + '_serial') if os.path.isdir(CSV + '_serial') else (os.makedirs(CSV + '_serial'), CMP.roda(exe, extra, k, 15, CSV + '_serial'))
     D3.append(G.le(os.path.join(CSV + '_serial', f'{exe[:-4]}_{k}.csv')))
-fig, ax = plt.subplots(3, 1, figsize=(TAM['fig3'][0], TAM['fig3'][1] * 2.4), sharex=True)
+fig, ax = plt.subplots(3, 1, figsize=TAM['fig2'], sharex=True)
 for d, (rot, _), c in zip(D3, SOLVERS, CORES):
     s = d['t'] <= args.t1
     ax[0].semilogy(d['t'][s], d['t_calc_ms'][s], color=c, lw=LW_U * E, label=rot)
