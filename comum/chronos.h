@@ -3,7 +3,7 @@
  *
  *   dinâmica    s_{k+1} = A_k s_k + B_k u_k   (A_k, B_k por estágio: qLPV)
  *   custo       rastreamento dos estados (y = s, peso Qe), Δu (Rdu), terminal 2P (DLQR; P = 0 desliga)
- *   restrições  u e Δu duras; estados suaves (folga L1, peso qv)
+ *   restrições  u e Δu duras; estados suaves (folga L1, peso qv); saídas y = C_k s + D_k u duras (opcional)
  *
  * Cada ingrediente de restrição liga/desliga como os has_* do original. Mesmas variáveis (s, su, u por
  * estágio), mesma recursão de Riccati (riccati_KKT_du.m), mesma busca de passo e mesmo critério de parada.
@@ -36,6 +36,7 @@ typedef struct {
     int estado;   /* s_min <= s <= s_max, suave (qv_min, qv_max) */
     int u;        /* u_min <= u <= u_max, dura */
     int du;       /* du_min <= Δu <= du_max, dura */
+    int ny;       /* saídas y = C s + D u por estágio (qLPV), y_min <= y <= y_max, duras; 0 = sem. Ver chronos_saida. */
 } chronos_restricoes;
 
 CHRONOS_API chronos_opcoes chronos_opcoes_padrao(void);
@@ -81,6 +82,12 @@ CHRONOS_API void chronos_dinamica(chronos *c, const real *A, const real *B);
 /* Peso do rastreamento por estágio e estado (nx×N, coluna k = estágio k, a última é o terminal; padrão 1).
  * O elemento (i, j) de Qe no estágio k é multiplicado por sqrt(w_ik w_jk). */
 CHRONOS_API void chronos_peso_estagio(chronos *c, const real *w);
+/* Restrição de saída (rs.ny > 0): y = C s + D u no par (estado, entrada) de cada estágio, y_min <= y <= y_max.
+ * C (ny×nx×N), D (ny×nu×N), página k = estágio k, na mesma convenção de A e B: na página 0, s = s_prev (o estado
+ * medido) e u = u_0; na página k >= 1, s = x(k|k-1) predito e u = u_k. Os limites valem em todos os estágios e
+ * precisam estar definidos antes de chronos_inicializa. Sem página terminal (o último estado não tem entrada). */
+CHRONOS_API void chronos_saida(chronos *c, const real *C, const real *D);
+CHRONOS_API void chronos_saida_limites(chronos *c, const real *y_min, const real *y_max);
 /* update_mpc_ter_ingredients: troca P (nx×nx); P = 0 desliga o custo terminal. */
 CHRONOS_API void chronos_terminal(chronos *c, const real *P);
 

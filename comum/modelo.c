@@ -12,6 +12,8 @@ modelo modelo_de_fisico(fisico f, double Ts, double vmax)
     m.eta = f.m2 * f.g * f.l2;
     m.mu1 = f.mu1;
     m.mu2 = f.mu2;
+    m.alpha_r = f.I1_real + f.m2 * f.L1 * f.L1;
+    m.mu1_r = f.mu1_real;
     m.Ts = Ts;
     m.vmax = vmax;
     m.tc2 = 0;
@@ -155,6 +157,23 @@ void modelo_rho(const modelo *m, const real x[4], real r[8])
     r[5] = k * N6;
     r[6] = k * de;
     r[7] = k * (-ga * c);
+}
+
+void modelo_saidas(const modelo *m, const real x[4], real Ca[4], real *Da, real Ct[4], real *Dt)
+{
+    real r[8], iTs = (real)1 / (real)m->Ts, vmax = (real)m->vmax;
+    modelo_rho(m, x, r);                           /* a = ρ1 θ2 + ρ3 θ̇1 + ρ4 θ̇2 + ρ7 u (linha 3 de Ac, Bc) */
+    Ca[0] = 0, Ca[1] = r[0] * iTs, Ca[2] = r[1] * iTs, Ca[3] = r[2] * iTs;
+    *Da = r[6] * iTs;
+    real th2 = x[1], d1 = sat(x[2], vmax), d2 = sat(x[3], vmax);
+    real s = sin(th2), c = cos(th2), s2 = sin(2 * th2);
+    real be = (real)m->beta, ga = (real)m->gamma, de = (real)m->delta, et = (real)m->eta, mu2 = (real)m->mu2;
+    real ka = (real)m->alpha_r + be * s * s - ga * ga * c * c / de;
+    real f1 = ga * c * et * sinc(th2) / de;
+    real f3 = (real)m->mu1_r + be * s2 * d2 + ga * be * c * s2 * d1 / (2 * de);
+    real f4 = -ga * c * mu2 / de - ga * s * d2;
+    Ct[0] = 0, Ct[1] = f1 + ka * Ca[1], Ct[2] = f3 + ka * Ca[2], Ct[3] = f4 + ka * Ca[3];
+    *Dt = ka * *Da;
 }
 
 /* expm de matriz 5×5 (linha) por escalonamento e quadratura + Taylor de ordem 15 (igual ao código de referência). */

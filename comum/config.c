@@ -10,7 +10,7 @@ static void padroes(config *c)
     /* pêndulo real com as peças novas (01/12/2026): L1, m2, l2 medidos, I2 do ident (ver furuta.ini); I1 e mu1 =
      * braço virtual do artigo. O pêndulo do artigo (ICIT 27) está em artigo.ini. */
     c->f = (fisico){.m2 = 0.0133, .L1 = 0.073, .l2 = 0.084, .I1 = 0.005, .I2 = 3.30e-05,
-                    .mu1 = 0.001, .mu2 = 1.4094e-04, .g = 9.81};
+                    .mu1 = 0.001, .mu2 = 1.4094e-04, .g = 9.81, .I1_real = 2.6e-4, .mu1_real = 0};
     c->mpc = mpc_config_artigo();
     ensaio e = {0};
     e.Ts = 0.02;
@@ -96,6 +96,8 @@ static int aplica(config *c, const char *sec, const char *k, const char *v)
     NUM("fisico", "m2", c->f.m2) NUM("fisico", "L1", c->f.L1) NUM("fisico", "l2", c->f.l2)
     NUM("fisico", "I1", c->f.I1) NUM("fisico", "I2", c->f.I2) NUM("fisico", "mu1", c->f.mu1)
     NUM("fisico", "mu2", c->f.mu2) NUM("fisico", "g", c->f.g)
+    NUM("fisico", "I1_real", c->f.I1_real) NUM("fisico", "mu1_real", c->f.mu1_real)
+    NUM("mpc", "tau_max", c->mpc.tau_max) NUM("mpc", "a_max", c->mpc.a_max)
 
     INT("mpc", "Np", c->mpc.Np) NUM("mpc", "Rdu", c->mpc.Rdu)
     NUM("mpc", "u_min", c->mpc.u_min) NUM("mpc", "u_max", c->mpc.u_max)
@@ -318,8 +320,11 @@ void config_imprime(const config *c)
 #define D(x) ((double)(x))   /* real pode ser float (controlador do ESP32) */
     const fisico *f = &c->f;
     const mpc_config *m = &c->mpc;
-    printf("fisico: m2=%g L1=%g l2=%g I1=%g I2=%g mu1=%g mu2=%g g=%g\n", f->m2, f->L1, f->l2, f->I1, f->I2, f->mu1,
-           f->mu2, f->g);
+    printf("fisico: m2=%g L1=%g l2=%g I1=%g I2=%g mu1=%g mu2=%g g=%g (braço real: I1=%g mu1=%g)\n", f->m2, f->L1,
+           f->l2, f->I1, f->I2, f->mu1, f->mu2, f->g, f->I1_real, f->mu1_real);
+    if (m->a_max > 0 || m->tau_max > 0)
+        printf("mpc: restrições no QP: |a| <= %g rad/s² (0 = sem), |torque real| <= %g N·m (0 = sem)\n", D(m->a_max),
+               D(m->tau_max));
     printf("mpc: Ts=%g Np=%d Q=(%g,%g,%g,%g) Rdu=%g u=[%g,%g] du=[%g,%g] theta1=[%g,%g] dtheta<=%g qv=(%g,%g)\n",
            c->e.Ts, m->Np, D(m->Q[0]), D(m->Q[1]), D(m->Q[2]), D(m->Q[3]), D(m->Rdu), D(m->u_min), D(m->u_max),
            D(m->du_min), D(m->du_max), D(m->theta1_min), D(m->theta1_max), D(m->dtheta_max), D(m->qv_theta1),

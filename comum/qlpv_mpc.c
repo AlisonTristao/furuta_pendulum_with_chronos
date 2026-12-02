@@ -17,6 +17,8 @@ struct mpc {
     real *P, *Pn;         /* trajetória dos ρ: 8×N (coluna j = estágio j) */
     real *A, *B, *ref;    /* 4×4×N, 4×N, 4×N */
     real *h, *T;            /* duração do estágio k e instante do fim do estágio k (N); NULL = uniforme */
+    int ny;                 /* saídas restringidas no QP: a (se a_max > 0) e τ (se tau_max > 0), nessa ordem */
+    real *Cy, *Dy;          /* ny×4×N, ny×N: página j = (estado do estágio j, u_j), como A e B */
     real Pterm[16];
     long long (*relogio)(void);   /* orçamento de tempo do laço dos ρ (mpc_orcamento); NULL = sem limite */
     long long orcamento_us;
@@ -58,6 +60,28 @@ static void dinamica(mpc *c, const real *P)
         if (c->h) modelo_zoh_h(&c->m, r, c->h[j], c->A + 16 * j, c->B + 4 * j);
         else modelo_zoh(&c->m, r, c->A + 16 * j, c->B + 4 * j);
     }
+}
+
+/* C, D das saídas por estágio (modelo_saidas), no estado de cada estágio: x na página 0 e s_{j-1} (a predição que
+ * gerou os ρ) na página j; s = NULL: x em todas (ρ congelados no primeiro QP). */
+static void saidas(mpc *c, const real x[4], const real *s)
+{
+    int ny = c->ny;
+    for (int j = 0; j < c->N; j++) {
+        const real *xj = j && s ? s + 4 * (j - 1) : x;
+        real Ca[4], Da, Ct[4], Dt, *C = c->Cy + (size_t)j * ny * 4, *D = c->Dy + (size_t)j * ny;
+        modelo_saidas(&c->m, xj, Ca, &Da, Ct, &Dt);
+        int i = 0;
+        if (c->cfg.a_max > 0) {
+            for (int p = 0; p < 4; p++) C[i + p * ny] = Ca[p];
+            D[i++] = Da;
+        }
+        if (c->cfg.tau_max > 0) {
+            for (int p = 0; p < 4; p++) C[i + p * ny] = Ct[p];
+            D[i++] = Dt;
+        }
+    }
+    chronos_saida(c->ch, c->Cy, c->Dy);
 }
 
 /* s = rollout de U a partir de x com a dinâmica atual. */
@@ -204,10 +228,20 @@ mpc *mpc_cria(const mpc_config *cfg, const modelo *m, const double x0d[4], doubl
         c->ac = mpc_acados_cria(cfg, m, c->h, w, cfg->terminal_dlqr ? c->Pterm : NULL);
         if (!c->ac) fprintf(stderr, "mpc: acados indisponível (compilado sem USA_ACADOS ou com outro N)\n");
     } else {
-        chronos_restricoes rs = {1, 1, 1};
+        c->ny = (cfg->a_max > 0) + (cfg->tau_max > 0);
+        chronos_restricoes rs = {1, 1, 1, c->ny};
         c->ch = chronos_cria(4, 1, N, cfg->op, rs, Qe, &cfg->Rdu, cfg->terminal_dlqr ? c->Pterm : NULL, smin, smax,
                              qv, qv, &cfg->u_min, &cfg->u_max, &cfg->du_min, &cfg->du_max);
         if (c->ch && w) chronos_peso_estagio(c->ch, w);
+        if (c->ch && c->ny) {
+            real ymin[2], ymax[2];
+            int i = 0;
+            if (cfg->a_max > 0) ymin[i] = -cfg->a_max, ymax[i++] = cfg->a_max;
+            if (cfg->tau_max > 0) ymin[i] = -cfg->tau_max, ymax[i++] = cfg->tau_max;
+            chronos_saida_limites(c->ch, ymin, ymax);
+            c->Cy = (real *)calloc((size_t)c->ny * 4 * N, sizeof(real));
+            c->Dy = (real *)calloc((size_t)c->ny * N, sizeof(real));
+        }
     }
     free(w);
     if (!c->ch && !c->ac) {                       /* CHRONOS_FIXO compilado para outros tamanhos */
@@ -223,6 +257,7 @@ mpc *mpc_cria(const mpc_config *cfg, const modelo *m, const double x0d[4], doubl
     dinamica(c, c->P);
     if (c->ch) {
         chronos_dinamica(c->ch, c->A, c->B);
+        if (c->ny) saidas(c, x0, NULL);
         chronos_inicializa(c->ch, x0, &u_prev);
     }
     rollout(c, x0, c->U, c->S);
@@ -247,7 +282,7 @@ void mpc_libera(mpc *c)
     if (c->ch) chronos_libera(c->ch);
     mpc_acados_libera(c->ac);
     free(c->U), free(c->S), free(c->P), free(c->Pn), free(c->A), free(c->B), free(c->ref);
-    free(c->h), free(c->T);
+    free(c->h), free(c->T), free(c->Cy), free(c->Dy);
     free(c);
 }
 
@@ -287,6 +322,7 @@ double mpc_passo(mpc *c, const double xd[4], const double refd[4], mpc_info *inf
     for (;;) {
         CHRONOS_T(9, dinamica(c, c->P));
         chronos_dinamica(c->ch, c->A, c->B);
+        if (c->ny) CHRONOS_T(9, saidas(c, x, c->primeiro && in.n_qp == 0 ? NULL : c->S));
         memcpy(cu, c->U, N * sizeof(real));          /* partida: U atual, su = u, s = rollout */
         memcpy(csu, c->U, N * sizeof(real));
         CHRONOS_T(10, rollout(c, x, c->U, cs); chronos_reinicia_folgas(c->ch, x, &c->u_prev));

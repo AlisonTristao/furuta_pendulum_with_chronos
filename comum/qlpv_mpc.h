@@ -33,6 +33,8 @@ typedef struct {
     int solver;                        /* MPC_CHRONOS (qLPV) ou MPC_ACADOS (não linear completo, mpc_acados.h) */
     real acados_tol;                   /* acados: tolerância do KKT do SQP */
     real acados_lm;                    /* acados: regularização de Levenberg-Marquardt da Hessiana */
+    real tau_max;                      /* |torque real do motor| <= tau_max [N·m], duro no QP (modelo_saidas); 0 = sem */
+    real a_max;                        /* |θ̈1 comandada| <= a_max [rad/s²], duro no QP; 0 = sem */
 } mpc_config;
 
 enum { MPC_CHRONOS = 0, MPC_ACADOS = 1 };

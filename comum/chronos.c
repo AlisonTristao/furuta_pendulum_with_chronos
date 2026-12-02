@@ -23,9 +23,12 @@ struct chronos {
     int vk_smin, vk_smax;           /* linhas de v_k (min_row_v_k, max_row_v_k) */
     int rt_smin, rt_smax;
     int *v_rows_k;                  /* linha de g_k de cada folga v_k */
+    int ny, r0_ymin, r0_ymax, rk_ymin, rk_ymax;   /* saídas y = C s + D u (duras) */
 
     /* dados */
     real *A, *B, *Qe, *Rdu, *P2;
+    real *Cy, *Dy, *y_min, *y_max;  /* ny×nx×N, ny×nu×N (página k = estágio k, como A e B), ny, ny */
+    real *x0;                       /* s_prev: o estado da página 0 da restrição de saída */
     real *wq;                 /* peso do rastreamento por estágio e estado (nx×N; coluna N-1 = terminal) */
     real *s_min, *s_max, *u_min, *u_max, *du_min, *du_max;
     real *grad_qv_k, *grad_qv_ter;
@@ -61,7 +64,7 @@ struct chronos {
 #define NX_(c) 4
 #define NU_(c) 1
 #define NSE_(c) 5
-#define NGK_(c) 12
+#define NGK_(c) ((c)->ngk)   /* 12, ou 12 + 2·ny com a restrição de saída (torque, aceleração do braço) */
 #define NVK_(c) 8
 #else
 #define NX_(c) ((c)->nx)
@@ -255,6 +258,25 @@ static void inequality_residuals(chronos *c)
         for (int k = 0; k < N - 1; k++)
             for (int i = 0; i < nu; i++) M(c->ri_k, c->rk_dumax + i, k, ngk) += M(c->du, i, k + 1, nu) - c->du_max[i];
     }
+    if (c->ny) {
+        int ny = c->ny;
+        for (int k = 0; k < N; k++) {                /* página k: (s_prev, u_0) ou (s_{k-1}, u_k) */
+            const real *C = c->Cy + (size_t)k * ny * nx, *D = c->Dy + (size_t)k * ny * nu;
+            const real *s = k ? c->s + (size_t)(k - 1) * nx : c->x0, *u = c->u + (size_t)k * nu;
+            for (int i = 0; i < ny; i++) {
+                real y = 0.0;
+                for (int p = 0; p < nx; p++) y += C[i + (size_t)p * ny] * s[p];
+                for (int p = 0; p < nu; p++) y += D[i + (size_t)p * ny] * u[p];
+                if (k == 0) {
+                    c->ri_0[c->r0_ymin + i] += c->y_min[i] - y;
+                    c->ri_0[c->r0_ymax + i] += y - c->y_max[i];
+                } else {
+                    M(c->ri_k, c->rk_ymin + i, k - 1, ngk) += c->y_min[i] - y;
+                    M(c->ri_k, c->rk_ymax + i, k - 1, ngk) += y - c->y_max[i];
+                }
+            }
+        }
+    }
 }
 
 /* ---------------------------------------------------------------------------------------------------- */
@@ -360,6 +382,42 @@ static void reduced_KKT_elements(chronos *c)
             int rmin = c->rt_smin + i, rmax = c->rt_smax + i;
             c->rse_ter[i] = c->rse_ter[i] + c->iS_ri_hat_ter[rmax] - c->iS_ri_hat_ter[rmin];
             M(c->Q_ter, i, i, nse) = M(c->Q_ter, i, i, nse) + c->iS_ter[rmin] + c->iS_ter[rmax];
+        }
+    }
+    /* saídas y = C s + D u (linha a = (C_i, D_i)): gradiente += a·(iS r̂_max − iS r̂_min), Hessiana += a a'·(iS_min + iS_max),
+     * como as de u e Δu, mas com o bloco cruzado estado-entrada em Y_k. Estágio 0: o estado é dado, só u_0. */
+    if (c->ny) {
+        int ny = c->ny;
+        for (int k = 0; k < N; k++) {
+            const real *C = c->Cy + (size_t)k * ny * nx, *D = c->Dy + (size_t)k * ny * nu;
+            for (int i = 0; i < ny; i++) {
+                real delta, soma;
+                if (k == 0) {
+                    int rmin = c->r0_ymin + i, rmax = c->r0_ymax + i;
+                    delta = c->iS_ri_hat_0[rmax] - c->iS_ri_hat_0[rmin];
+                    soma = c->iS_0[rmin] + c->iS_0[rmax];
+                    for (int p = 0; p < nu; p++) {
+                        real dp = D[i + (size_t)p * ny];
+                        c->ru_0[p] += dp * delta;
+                        for (int q = 0; q < nu; q++) M(c->R_0, p, q, nu) += dp * D[i + (size_t)q * ny] * soma;
+                    }
+                    continue;
+                }
+                int j = k - 1, rmin = c->rk_ymin + i, rmax = c->rk_ymax + i;
+                delta = M(c->iS_ri_hat_k, rmax, j, ngk) - M(c->iS_ri_hat_k, rmin, j, ngk);
+                soma = M(c->iS_k, rmin, j, ngk) + M(c->iS_k, rmax, j, ngk);
+                for (int p = 0; p < nx; p++) {
+                    real cp = C[i + (size_t)p * ny];
+                    M(c->rse_k, p, j, nse) += cp * delta;
+                    for (int q = 0; q < nx; q++) c->Q_k[j * pq + p + (size_t)q * nse] += cp * C[i + (size_t)q * ny] * soma;
+                }
+                for (int p = 0; p < nu; p++) {
+                    real dp = D[i + (size_t)p * ny];
+                    M(c->ru_k, p, j, nu) += dp * delta;
+                    for (int q = 0; q < nu; q++) c->R_k[j * pr + p + (size_t)q * nu] += dp * D[i + (size_t)q * ny] * soma;
+                    for (int q = 0; q < nx; q++) c->Y_k[j * py + p + (size_t)q * nu] += dp * C[i + (size_t)q * ny] * soma;
+                }
+            }
         }
     }
 }
@@ -606,6 +664,26 @@ static void recover_slacks(chronos *c)
                 M(c->delta_g_k, rmax, k, ngk) = M(c->g_k, rmax, k, ngk) - M(c->g2_k, rmax, k, ngk) * M(c->iS_ri_hat_k, rmax, k, ngk) - dui;
             }
     }
+    if (c->ny) {                                     /* Δy = C Δs + D Δu (no estágio 0 o estado é dado: só D Δu_0) */
+        int ny = c->ny;
+        for (int k = 0; k < N; k++) {
+            const real *C = c->Cy + (size_t)k * ny * nx, *D = c->Dy + (size_t)k * ny * nu;
+            for (int i = 0; i < ny; i++) {
+                real dy = 0.0;
+                for (int p = 0; p < nu; p++) dy += D[i + (size_t)p * ny] * M(c->delta_u, p, k, nu);
+                if (k == 0) {
+                    int rmin = c->r0_ymin + i, rmax = c->r0_ymax + i;
+                    c->delta_g_0[rmin] = c->g_0[rmin] - c->g2_0[rmin] * c->iS_ri_hat_0[rmin] + dy;
+                    c->delta_g_0[rmax] = c->g_0[rmax] - c->g2_0[rmax] * c->iS_ri_hat_0[rmax] - dy;
+                    continue;
+                }
+                int j = k - 1, rmin = c->rk_ymin + i, rmax = c->rk_ymax + i;
+                for (int p = 0; p < nx; p++) dy += C[i + (size_t)p * ny] * M(c->delta_se, p, j, nse);
+                M(c->delta_g_k, rmin, j, ngk) = M(c->g_k, rmin, j, ngk) - M(c->g2_k, rmin, j, ngk) * M(c->iS_ri_hat_k, rmin, j, ngk) + dy;
+                M(c->delta_g_k, rmax, j, ngk) = M(c->g_k, rmax, j, ngk) - M(c->g2_k, rmax, j, ngk) * M(c->iS_ri_hat_k, rmax, j, ngk) - dy;
+            }
+        }
+    }
 }
 
 /* ---------------------------------------------------------------------------------------------------- */
@@ -699,6 +777,7 @@ static int line_search_local(chronos *c, int continue_Newton)
 int chronos_resolve(chronos *c, const real *s_prev, const real *u_prev, const real *ref, real *u0)
 {
     int nx = NX_(c), N = c->N;
+    memcpy(c->x0, s_prev, nx * sizeof(real));
     /* r = ref(:,1:N-1); r_ter = ref(:,N); xN_ref = r_ter (xN_ref_is_y) */
     memcpy(c->r, ref, (size_t)nx * (N - 1) * sizeof(real));
     memcpy(c->r_ter, ref + (size_t)nx * (N - 1), nx * sizeof(real));
@@ -763,6 +842,7 @@ static void inicializa_folgas(chronos *c)
 
 void chronos_reinicia_folgas(chronos *c, const real *s_prev, const real *u_prev)
 {
+    memcpy(c->x0, s_prev, NX_(c) * sizeof(real));
     get_mpc_variables(c, s_prev, u_prev);
     inicializa_folgas(c);
 }
@@ -774,6 +854,7 @@ void chronos_inicializa(chronos *c, const real *s_prev, const real *u_prev)
     real e = c->op.slack_epsilon;
     real *x = zeros(nx), *xn = zeros(nx), *up = copia(u_prev, nu), *uk = zeros(nu);
     memcpy(x, s_prev, nx * sizeof(real));
+    memcpy(c->x0, s_prev, nx * sizeof(real));
     /* rollstates (sem x_ref: u_raw = u_prev) */
     for (int k = 0; k < N; k++) {
         for (int i = 0; i < nu; i++) {
@@ -823,12 +904,16 @@ chronos *chronos_cria(int nx, int nu, int N, chronos_opcoes op, chronos_restrico
     c->r0_umin = c->r0_umax = c->r0_dumin = c->r0_dumax = -1;
     if (rs.u) { c->r0_umin = row; row += nu; c->r0_umax = row; row += nu; }
     if (rs.du) { c->r0_dumin = row; row += nu; c->r0_dumax = row; row += nu; }
+    c->ny = rs.ny > 0 ? rs.ny : 0;
+    c->r0_ymin = c->r0_ymax = c->rk_ymin = c->rk_ymax = -1;
+    if (c->ny) { c->r0_ymin = row; row += c->ny; c->r0_ymax = row; row += c->ny; }
     c->ng0 = row;
     row = 0;
     c->rk_smin = c->rk_smax = c->rk_umin = c->rk_umax = c->rk_dumin = c->rk_dumax = -1;
     if (rs.estado) { c->rk_smin = row; c->vk_smin = 0; row += nx; c->rk_smax = row; c->vk_smax = nx; row += nx; }
     if (rs.u) { c->rk_umin = row; row += nu; c->rk_umax = row; row += nu; }
     if (rs.du) { c->rk_dumin = row; row += nu; c->rk_dumax = row; row += nu; }
+    if (c->ny) { c->rk_ymin = row; row += c->ny; c->rk_ymax = row; row += c->ny; }
     c->ngk = row;
     c->nvk = rs.estado ? 2 * nx : 0;
     c->v_rows_k = (int *)calloc(c->nvk > 0 ? c->nvk : 1, sizeof(int));
@@ -837,7 +922,7 @@ chronos *chronos_cria(int nx, int nu, int N, chronos_opcoes op, chronos_restrico
     c->rt_smin = rs.estado ? 0 : -1;
     c->rt_smax = rs.estado ? nx : -1;
 #ifdef CHRONOS_FIXO
-    if (nx != NX_(c) || nu != NU_(c) || c->ngk != NGK_(c) || c->nvk != NVK_(c)) {   /* compilado para outro problema */
+    if (nx != NX_(c) || nu != NU_(c) || nse != NSE_(c) || c->nvk != NVK_(c)) {   /* compilado para outro problema */
         free(c->v_rows_k);
         free(c);
         return NULL;
@@ -855,6 +940,9 @@ chronos *chronos_cria(int nx, int nu, int N, chronos_opcoes op, chronos_restrico
     c->s_min = copia(s_min, nx); c->s_max = copia(s_max, nx);
     c->u_min = copia(u_min, nu); c->u_max = copia(u_max, nu);
     c->du_min = copia(du_min, nu); c->du_max = copia(du_max, nu);
+    c->Cy = zeros((size_t)c->ny * nx * N); c->Dy = zeros((size_t)c->ny * nu * N);
+    c->y_min = zeros(c->ny); c->y_max = zeros(c->ny); c->x0 = zeros(nx);
+    for (int i = 0; i < c->ny; i++) c->y_min[i] = -1e30f, c->y_max[i] = 1e30f;
     c->grad_qv_k = zeros((size_t)c->nvk * n1); c->grad_qv_ter = zeros(c->nter);
     if (rs.estado) {
         for (int k = 0; k < n1; k++)
@@ -912,6 +1000,20 @@ void chronos_dinamica(chronos *c, const real *A, const real *B)
     memcpy(c->B, B, (size_t)c->nx * c->nu * c->N * sizeof(real));
 }
 
+void chronos_saida(chronos *c, const real *C, const real *D)
+{
+    if (!c->ny) return;
+    memcpy(c->Cy, C, (size_t)c->ny * c->nx * c->N * sizeof(real));
+    memcpy(c->Dy, D, (size_t)c->ny * c->nu * c->N * sizeof(real));
+}
+
+void chronos_saida_limites(chronos *c, const real *y_min, const real *y_max)
+{
+    if (!c->ny) return;
+    memcpy(c->y_min, y_min, c->ny * sizeof(real));
+    memcpy(c->y_max, y_max, c->ny * sizeof(real));
+}
+
 void chronos_peso_estagio(chronos *c, const real *w)
 {
     memcpy(c->wq, w, (size_t)c->nx * c->N * sizeof(real));
@@ -938,7 +1040,7 @@ void chronos_tamanhos(const chronos *c, int *n) { n[0] = c->ng0; n[1] = c->ngk; 
 void chronos_libera(chronos *c)
 {
     if (!c) return;
-    real **p[] = {&c->wq, &c->A, &c->B, &c->Qe, &c->Rdu, &c->P2, &c->s_min, &c->s_max, &c->u_min, &c->u_max, &c->du_min,
+    real **p[] = {&c->Cy, &c->Dy, &c->y_min, &c->y_max, &c->x0, &c->wq, &c->A, &c->B, &c->Qe, &c->Rdu, &c->P2, &c->s_min, &c->s_max, &c->u_min, &c->u_max, &c->du_min,
                     &c->du_max, &c->grad_qv_k, &c->grad_qv_ter, &c->r, &c->r_ter, &c->xN_ref, &c->beq_0, &c->s, &c->u,
                     &c->su, &c->du, &c->s_ter, &c->err, &c->err_ter, &c->g_0, &c->g_k, &c->g_ter, &c->v_k, &c->v_ter,
                     &c->grad_u_f0_0, &c->grad_se_f0_k, &c->grad_u_f0_k, &c->grad_se_f0_ter, &c->R_f0_0, &c->Q_f0_k,
