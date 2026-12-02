@@ -1,0 +1,827 @@
+\pdfminorversion=4
+\documentclass{ifacconf}
+\usepackage{natbib,comment}
+\usepackage{graphicx}
+\usepackage{amssymb,amsmath}
+\usepackage{enumitem}
+\usepackage{mathtools}
+\usepackage{algorithm,algorithmic}
+\usepackage{svg}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{url}
+%\usepackage{hyperref}
+
+\usepackage{arydshln}
+\usepackage{mathtools}
+\mathtoolsset{showonlyrefs}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\renewcommand{\S}{\mathbb{S}}
+\newcommand{\sat}{\mathrm{sat}}
+\newcommand{\diag}{\mathrm{diag}}
+\newcommand{\sinc}{\mathrm{sinc}}
+%\newcommand{\det}{\text{det}}
+\newcommand{\Del}{\Delta}
+\newcommand{\Mc}{\mathcal{M}}
+\newcommand{\Nc}{\mathcal{N}}
+\newcommand{\Ac}{\mathcal{A}}
+\newcommand{\Bc}{\mathcal{B}}
+\newcommand{\Cc}{\mathcal{C}}
+\newcommand{\Dc}{\mathcal{D}}
+\newcommand{\Zc}{\mathcal{Z}}
+\newcommand{\mat}[2]{\left(\begin{array}{@{}#1@{}}#2\end{array}\right)} %ersetze #1 durch @{}#1@{} fuer weniger platz rechts und links
+\newcommand{\smat}[1]{\left(\begin{smallmatrix}#1\end{smallmatrix}\right)}
+\newcommand{\skipthis}[1]{}
+\usepackage{arydshln}
+\newcommand{\col}{\mathrm{col}}
+%
+\newtheorem{theorem}{Theorem}
+\newtheorem{proof}{Proof}
+\newtheorem{lemma}{Lemma}
+\newtheorem{condi}{Condition}
+\newtheorem{assumption}{Assumption}
+\newtheorem{definition}{Definition}
+\newtheorem{corol}{Corollary}
+\newtheorem{problem}{Problem}
+\newtheorem{algo}{Algorithm}
+\newtheorem{proposition}{Proposition}
+%\newtheorem{proof}{Proof}
+\newtheorem{remark}{Remark}
+
+\newcommand{\MMM}[1]{\textbf{Comentário (Marcelo)}: \textcolor{purple}{#1}}
+
+\newcommand{\gls}[1]{\emph{#1}}
+
+\begin{document}
+\begin{frontmatter}
+
+\title{Real-time Nonlinear MPC Benchmark using \texttt{CHRONOS}: A Low-cost Furuta Pendulum Experimental Validation}
+%
+\author[adufsc1]{Alison de Oliveira Trist\~ao},
+\author[adufsc1]{Vinícius. M. Sanches},
+\author[adufsc1]{Bruno Oreques Fonseca},
+\author[adupc]{Ariel Medero Borrell},
+\author[adufsc1,adgipsa]{Marcelo M. Morato}
+
+\address[adufsc1]{Dept. de Eng. de Automa\c{c}\~ao e Sistemas (\emph{EAS}), Univ. Fed. de Santa Catarina (\emph{UFSC}), Florian\'opolis-SC, Brasil.}
+
+\address[adupc]{Sistemes Avançats de Control (SAC), Universitat Politècnica de Catalunya · BarcelonaTech (UPC), Rambla de Sant Nebridi, 10, Edifici TR11, Spain.}
+
+\address[adgipsa]{Univ. Grenoble Alpes, CNRS, Grenoble INP$^\top$, GIPSA-lab, 38000 Grenoble, France. $\top$Institute of Engineering, Univ. Grenoble Alpes.\\ {\tt\small alisontristao@hotmail.com}}
+
+
+\begin{abstract}
+In recent literature, studies have systematically shown that the use of quasi-Linear Parameter Varying (qLPV) embeddings in the place of nonlinear models can significantly alleviate the numerical complexity of Nonlinear Model Predictive Control (NMPC). Moreover, dedicated solvers (e.g. \texttt{LPV-PILOT}, \texttt{CHRONOS}) have been developed to exploit such advances and enable real-time capable NMPC algorithms, for the embedded operation under strict sampling periods (micro-millisecond range). In this work, we provide a thorough nonlinear benchmark essay to demonstrate the enhanced numerical capabilities of \texttt{CHRONOS}, which enables NMPC laws under $1-5$ ms average computational time, even for problems of larger dimensions. To this end, we built a low-cost Furuta validation platform with an ESP$32$ breadboard to run the embedded control in real-time. We show, both in realistic simulation and experimental validation, that \texttt{CHRONOS} is comparable to \texttt{acados}, state-of-the-art solver and widely used in the literature, yet considerably simpler from both control implementation perspective and optimisation techniques. We thoroughly discuss the obtained results and advocate for the use of \texttt{CHRONOS} for NMPC prototyping and industrial implementation with ease.
+\end{abstract}
+\begin{keyword}
+Nonlinear Model Predictive Control\sep Experimental Validation\sep Linear Parameter Varying Systems \sep Benchmark \sep Furuta Pendulum.
+\end{keyword}
+\end{frontmatter}
+%=======================================================
+\section{Introduction}
+\label{sec:introduction}
+\noindent Model Predictive Control (MPC) has established itself as one of the most successful advanced control strategies in both academia and industry, largely due to its ability to systematically account for constraints and handle multi-objective problems \citep{camacho2013model, morato2020survey}. In the context of linear systems and quadratic costs, the MPC law is derived by solving a Quadratic Program (QP) online, which can be done readily using off-the-shelf solvers. Nowadays, applying MPC for linear systems can be done in very high frequencies (kHz-MHz), even for higher-dimension systems, cf. \citep{peccin2020fast,dai2020fast,zometa2013muao,jiang2025fast}. Nevertheless, in the more general nonlinear setting, the corresponding nonlinear MPC (NMPC) schemes require the online solution of (possibly non-convex) Nonlinear Programs (NPs), which impose significantly greater computational burden and thus become a practical bottleneck for embedded operation under stringent sampling \citep{sanches2025interior, sanches2025lpvpilot, homburger2024}.
+
+Notwithstanding, the control community has witnessed the emergence of highly efficient numerical solvers for NMPC, such as \texttt{FORCESPRO} \citep{li2025resource}, \texttt{FORCES NP} \citep{zanelli2020forces} and \texttt{acados} \citep{verschueren2022acados}, which have successfully pushed NMPC execution times down to the millisecond range by exploiting multiple-shooting discretisation, direct collocation, sparsity and structure \citep{zanelli2020forces, verschueren2022acados}. Despite these computational advances, relevant challenges remain regarding their more widespread adoption in safety-critical embedded environments \citep{richards2005model, sanches2025interior}. In particular, solving NPs complicates the derivation of strict guarantees on temporal determinism and worst-case execution time (WCET), since the required number of iterations may vary between sampling instants \citep{richards2005model}. Moreover, since the involved NPs are generically non-convex, only local optimality guarantees can be rendered, rather than global ones, and numerical issues related to ill-conditioned Jacobian/Hessian matrices may arise \citep{zanelli2020forces}. Also, the deployment of optimisation-based software in industrial safety-critical embedded contexts must account for specific certification, which becomes a practical impediment for the aforementioned solvers to be used. Accordingly, simpler and more transparent NMPC solver implementations can facilitate traceability, debugging, verification, and overall industrial exploitation \citep{sanches2025interior}.
+
+To bridge the gap between representation fidelity using nonlinear/phenomenological models and the computational tractability of corresponding NMPCs, alternative formulations have been recently proposed using (quasi-)Linear Parameter Varying models, cf. \citep{morato2020survey, morato2026nonlinearIQCs}. When the LPV approach is applied to NMPC, the nonlinearity is enclosed within scheduling parameters and input-output linearity is retained, making the sampled optimisation a QP, which is well understood and can be solved efficiently using classical methods \citep{boyd2004convex}. Hence, very recent solvers have been specifically tailored to implement NMPC using ``LPV tools", such as \texttt{LPV-PILOT} \cite{sanches2025interior} and \texttt{CHRONOS} \cite{borrell2025chronos}. The latter is actually implemented in Matlab and employs a single-layer log barrier method to derive the NMPC law, an established approach for MPC applied to LTI systems \cite{wang2009fast}. Its API-driven implementation supports the definition and online update of different LPV prediction models. Moreover, \texttt{CHRONOS} has been shown as a competitive alternative to widely-used NMPC solvers, such as \texttt{acados} and \texttt{FORCESPRO}, generating the control input within the micro-millisecond range, while with a simpler architecture, based on very well-established optimisation techniques \cite{boyd2004convex,wang2009fast}.
+
+In this work, we seek to thoroughly compare the numerical efficiency of \texttt{CHRONOS} with a state-of-the-art NMPC solver (\texttt{acados}), advocating for its use for NMPC prototyping, testing and industrial implementation with ease. Hence, our \textbf{contribution} is twofold:
+\begin{itemize}
+    \item First, we propose and describe a simple Furuta\footnote{\textcolor{red}{The Furuta pendulum is an underactuated mechanical system composed of a horizontal rotary arm and a pendulum free to rotate along the vertical plane. Its inherently unstable equilibrium, severe nonlinearities, and strong inertial coupling make it a rigorous benchmark for advanced control algorithms.}} validation platform for NMPC validation, based on low-cost components, additive manufacturing and an ESP$32$ breadboard to run the embedded control in real-time. The platform allows for flexible control validation and replicability of the presented results.
+    \item Then, we provide several results to compare \texttt{CHRONOS} to \texttt{acados} to the swing-up and regulation Furuta pendulum problem, in terms of overall control performance, constraint satisfaction, memory allocation and involved computational burden. By means of realistic simulations and experimental validation essays, we show the considerably simpler implementation using \texttt{CHRONOS}, which enables NMPC policies under $3$ ms (in average) when embedded to the ESP$32$.
+\end{itemize}
+%\noindent\textbf{Paper organisation}. \MMM{Aqui devem descrever como vao estruturar o artigo. Secao 2 recap qLPV MPC. Secao 3 trajetorias. Secao 4 Furuta model Secao 5 resultados?}
+\noindent\textbf{Notation}. Scalars, vectors, and matrices are denoted by italic symbols; their dimensions can be inferred from context. The notation $v(k+i\mid k)$ represents the predicted value of $v$ at the future instant $k+i$, computed using the information available at instant $k$; in particular, $v(k\mid k)$ denotes the current value. Vectorisation is described by $\operatorname{col}(v_1,\dots,v_m):=(v_1^\top,\dots,v_m^\top)^\top$, and discrete-time signal variations are defined as $\Delta v(k)=v(k)-v(k-1)$. The optimal sequence obtained from an optimisation problem is indicated by the superscript $\star$. Lower and upper vector bounds are denoted by $\underline{v}$ and $\overline{v}$, respectively, i.e. $\underline{v}\leq v \leq \overline{v}$. The identity and null matrices are denoted by $I$ and $0$, respectively, with dimensions indicated as subscripts whenever necessary. For a matrix $M$, the symbols $M^{-1}$ and $M^{\top}$ denote its inverse and transpose. The relation $M\succ0$ indicates that $M$ is positive definite, and $|x|_{M}^{2}:=x^{\top}Mx$ denotes the corresponding weighted quadratic norm. $\ominus$ denotes the Pontryagin difference %The symbol $\to$ is used to indicate the domain and codomain of a mapping, whereas $\mapsto$ explicitly denotes the association of an argument with its image; for instance, $f:\mathcal{X}\to\mathcal{Y}$ and $x\mapsto f(x)$.
+%
+%
+%
+\section{qLPV NMPC using \texttt{CHRONOS}}
+\label{sec:qlpv_nmpc_chronos}
+%
+\noindent In this Section, we present the main elements required to apply an NMPC scheme using the \texttt{CHRONOS} solver. To this end, we address a qLPV representation from a discrete-time nonlinear model, the scheduling parameter trajectory estimates and the optimisation problem in \texttt{CHRONOS}, considering a quadratic cost function and generic constraints.
+%
+\subsection{Nonlinear dynamics under qLPV embeddings}
+\label{subsec:generic_qlpv_embedding}
+%
+For a broad class of nonlinear systems, corresponding the state-space representations can be rearranged to obtain time-varying input-output linear models. To this end, the nonlinearities are concentrated within a set of (known and bounded) auxiliary variables referred to as scheduling parameters \cite{hoffmann2015survey,morato2020survey}.
+
+Consider the discrete-time nonlinear system described in state-space by $x(k+1) = f\bigl(x(k),u(k)\bigr)$,  where $x(k)\in\mathbb{R}^{n_x}$ and $u(k)\in\mathbb{R}^{n_u}$ denote the states and control inputs, respectively. Furthermore, assume that this system is regulated such that the following \emph{admissibility} constraints are always satisfied for all $k\geq 0$, $\left(x(k),u(k)\right)\in\mathcal{X}\times\mathcal{U}$. In practice, the sets $\mathcal{X}$ and $\mathcal{U}$ are compact and define the physical constraints related to the process, i.e. states and input bounds.
+
+Then, assume that the states are measured during the control implementation and that the nonlinear function $f(x,u)$ admit the factorisation (e.g. differential inclusion) $f(x,u) = A_f(x,u)x + B_f(x,u)u$ for a pair of memory-less, bounded and well-defined matrix maps $A_f : \mathbb{R}^{n_x+n_u}\mapsto \mathbb{R}^{n_x\times n_x}$ and $B_f : \mathbb{R}^{n_x+n_u}\mapsto \mathbb{R}^{n_x\times n_u}$.
+
+Hence, we can introduce a corresponding vector of \textbf{bounded} scheduling parameters $\rho(k) = f_\rho\bigl(x(k),u(k)\bigr)$,
+where $f_\rho:\mathbb{R}^{n_x+n_u}\mapsto\mathbb{R}^{n_{\rho}}$ is called an endogenous scheduling function/proxy, translating endogenous system variables (states and inputs) into scheduling parameters. By exploiting these parameters, the relation $A_f(x,u)x + B_f(x,u)u$ is re-written and the following LPV model is established:
+\begin{eqnarray}\label{eq:generic_qlpv_model}
+x(k+1) &=& A\bigl(\rho(k)\bigr)x(k)+
+    B\bigl(\rho(k)\bigr)u(k).
+\end{eqnarray}
+%
+With regard to the LPV model in \eqref{eq:generic_qlpv_model}, we emphasise some important aspects: (\textit{i}) The model is input-state linear and for fixed values of $\rho(k)$, the model becomes time-invariant. (\textit{ii}) Thanks to the boundedness of the scheduling variables, the qLPV embedding procedure is indeed exact. This means that when the factorisation
+$\rho(k)= f_\rho\bigl(x(k),u(k)\bigr)$ is re-introduced, the original discrete-time nonlinear model is recovered. The resulting LPV model is merely an algebraic rearrangement of the nonlinearities into a structure that is suitable for fast MPC formulations \cite{morato2020survey}, as we will show next. (\textit{iii}) Finally, the validity of the LPV representation is established in relation to the boundedness of the scheduling parameters. Since the states and inputs are considered to be bounded whenever within the admissibility region (described by the sets $\mathcal{X}$ and $\mathcal{U}$), \eqref{eq:generic_qlpv_model} is also only valid therein, assuming that the scheduling proxy preserves boundedness. Along the sequel, therefore it implies that, for all $k\geq0$, it follows that $\rho(k)\in\mathcal{P}$, being the latter named the scheduling set. Also, we drop the scheduling input dependency and simply take $\rho(k)=f_\rho(x(k))$. We stress that the method can be also applied, w.l.o.g., to the case of exogenous parameters (i.e. ``pure LPV"~models).
+
+For completeness, we also consider that the variation of the scheduling parameters between consecutive sampling instants is bounded, which is natural due to the discrete-time nature of a controlled processes. It is implied that, for all $k\geq1$, $\Delta\rho(k) :=\left(\rho(k)-\rho(k-1)\right) \in
+    \Delta\mathcal{P}$ (scheduling variation set).
+%
+%
+%
+\subsection{qLPV Predictions}
+\label{subsec:qlpv_prediction_estimated_trajectory}
+%
+Our goal is to apply an NMPC algorithm to determine the control input $u(k)$ and regulate the nonlinear process described by the LPV model \eqref{eq:generic_qlpv_model}. As it is well known, predictive control resides in taking an optimal action at sample $k$ w.r.t. the performance of the system along a sliding horizon of $N_p$ instances ahead. Accordingly, we define the corresponding future trajectories of predicted inputs, states and scheduling variables, respectively, as:
+\begin{eqnarray}\label{eq:control_prediction_sequence}
+    U_{k} &:=&
+    \operatorname{col}\!\left(
+        u(k\mid k),
+        \ldots,
+        u(k+N_p-1\mid k)
+    \right), \\\label{eq:true_state_trajectory}
+    X_{k} &:=&\operatorname{col}\!\left(
+        x(k+1),
+        \ldots,
+        x(k+N_p)
+    \right),\\\label{eq:true_scheduling_trajectory} P_{k}
+    &:=&
+    \operatorname{col}\!\left(
+        \rho(k),
+        \ldots,
+        \rho(k+N_p-1)
+    \right).
+\end{eqnarray}
+%
+Then, if $U_k$ is indeed the actual applied sequence of inputs, and considering that the scheduling trajectory $P_{k}$ is known (which is not the case, as we will debate later), the true states trajectory can be analytically given by the successive forward propagation of LPV model \eqref{eq:generic_qlpv_model}, which yields
+\begin{equation}
+    X_{k}
+    =
+    \mathcal{A}(P_{k})x(k)
+    +
+    \mathcal{B}(P_{k})U_{k},
+    \label{eq:true_lifted_prediction}
+\end{equation}
+with corresponding matrices $\mathcal{A}(P_{k})$ and $\mathcal{B}(P_{k})$ \cite{cisneros2016,morato2023taylor,sanches2025lpvpilot}.
+
+Since the NMPC optimisation problem (detailed later) is solved at each sample $k$, the scheduling trajectory $P_{k}$ cannot be determined (only the sampled value $\rho(k)=f_\rho(x(k))$ is known), since it depends on future state variables, derived from control inputs that are computed from the optimization problem. Hence, the future states prediction $\hat{X}_k$ and, consequently, $\hat{P}_k$ will be numerically estimated, as discussed later.
+%
+\subsection{Associated uncertainty}
+\label{subsec:scheduling_estimation_uncertainty}In general, when qLPV NMPC algorithms are applied, there is an inherent mismatch between the true scheduling trajectory and the estimated one (i.e. $\widehat{P}_{k}\neq P_{k}$). This mismatch introduces a difference between the state predictions $\hat{X}_k$ used to compute the predictive control action and the true trajectory $X_k$. For a given input sequence $U_{k}$, we can establish that $X_{k} = \widehat{X}_{k} + W_{k}$, where $W_{k}$ represents the accumulated uncertainty along the prediction horizon.
+
+By exploiting \eqref{eq:true_lifted_prediction} and considering affine prediction matrices, we obtain $W_{k} =
+    \left[
+        \mathcal{A}(P_{k})
+        -
+        \mathcal{A}
+        \bigl(\widehat{P}_{k}\bigr)
+    \right]x(k) +
+    \left[
+        \mathcal{B}(P_{k})
+        -
+        \mathcal{B}
+        \bigl(\widehat{P}_{k}\bigr)
+    \right]U_{k}$.
+%
+To make explicit how this uncertainty vector is distributed across the NMPC predictions, we define
+\begin{equation}
+    W_{k}
+    =
+    \operatorname{col}\!\left(
+        w(k+1\mid k),
+        \ldots,
+        w(k+N_p\mid k)
+    \right),
+    \label{eq:uncertainty_sequence}
+\end{equation}
+where each term $w(k+j\mid k)$ represents the difference between the true and predicted states at the future sample $k+j$.
+
+Then, from the boundedness of the involved variables (states, inputs, scheduling parameters) and their variations, we can establish that each uncertainty term belongs to a known uncertainty set $S_x$, that is $w(k+j\mid k) \in \mathcal{S}_{x}(j)$, for all $j\in\mathbb{N}_{[1,N_p]}$. In particular, because the current scheduling parameter is known, the sets begin from
+$\mathcal{S}_{x}(1)=\{0\}$ and progressively enlarge along the horizon. A simple linear scaling can be used to compute the remaining sets, cf. \cite{sanches2025lpvpilot}, or other tubes \cite{rakovic2022homothetic,fiacchini2026novel}.
+
+To ensure the NMPC robustness w.r.t. the inherent prediction uncertainty, tightened constraints are imposed. In particular, we use, for all $j\in\mathbb{N}_{[1,N_p]}$, $\mathcal{X}_{j}:=\mathcal{X}\ominus\mathcal{S}_{x}(j)$. We emphasise that by using the constraint tightening $x(k+j\mid k)
+    \in
+    \mathcal{X}
+    \ominus
+    \mathcal{S}_{x}(j)$, the associated uncertainty is handled by accounting for a safety margin within the NMPC optimisation problem \cite{morato2021frozen,morato2024tracking}.
+%
+%
+%
+\subsection{NMPC formulation: Performance cost and optimisation}
+\label{subsec:qlpv_cost_optimization}
+%
+Once the LPV prediction is appropriately incorporated, the performance criterion is projected. To this end, our qLPV NMPC is concerned with performance cost function which penalises the deviation of the states from a given reference $x_r$, the control deviation from a steady-state input $u_r$, and the deviation of the predicted state at the end of the horizon. Our cost, at sample $k$, is then given by
+\begin{eqnarray} \nonumber
+J_{k}\!:=\!V(x(k+N_p\mid k))\!+\!\sum_{j=0}^{N_p-1}\ell(x(k+j\mid k),u(k+j\mid k)),
+\end{eqnarray}
+where the stage cost is defined as $\ell(x,u) := \Vert
+        x-x_{r} \Vert^2_Q + \Vert u-u_{r}\Vert^2_R$, where $Q$ and $R$ are positive weighting matrices related to the tracking performance and control effort, respectively. Finally, the terminal cost is $V(x(k+N_p\mid k)) := \Vert x(k+N_p\mid k)-x_{r}\Vert_P^2$, being $P\succ0$ is a positive-definite matrix \cite{morato2020survey,sanches2025lpvpilot}.
+
+Then, once the scheduling trajectory estimate $\widehat{P}_{k}$ is generated, the prediction rule from \eqref{eq:true_lifted_prediction} becomes analytical and linear w.r.t. $U_k$. Thus, with the quadratic cost function $J_k$ and polyhedral constraints sets, the qLPV NMPC approach resides in a solving a QP \cite{cisneros2016,sanches2025lpvpilot}. Accordingly, the optimisation problem solved at each sampling instant $k$ is simply
+\begin{equation}
+\begin{aligned}
+    \min_{U_{k}}
+    \quad
+    &
+    J_k ,
+    \\
+    \text{subject to}
+    \quad
+    &
+    x(k\mid k)=x(k),
+    \\
+    &
+    x(k+j+1\mid k)
+    =
+    A
+    \bigl(\rho(k+j\mid k)\bigr)
+    x(k+j\mid k)
+    \\
+    &
+    +
+    B
+    \bigl(\rho(k+j\mid k)\bigr)
+    u(k+j\mid k), \forall j \in [1, N_p-1]
+    \\
+    &
+    x(k+j\mid k)
+    \in
+    \mathcal{X}\ominus\mathcal{S}_{x}(j),
+    \\
+    &
+    u(k+j\mid k)
+    \in
+    \mathcal{U},
+    \\
+    &
+    x(k+N_p\mid k)
+    \in
+    \mathbf{X}_{f}.
+\end{aligned}
+\label{eq:qlpv_nmpc_optimization}
+\end{equation}
+%
+%In \eqref{eq:qlpv_nmpc_optimization}, the admissibility constraints are implied the all predicted samples $k+j$ for all $j\in\mathbb{N}_{[0,N_p-1]}$, whereas the last state prediction is constrained to $\mathbf{X}_{f}$.
+In \eqref{eq:qlpv_nmpc_optimization}, the admissibility constraints are imposed on all predicted samples $k+j$ for $j\in\mathbb{N}_{[0,N_p-1]}$, whereas the terminal state is constrained to $\mathbf{X}_{f}$. We stress that both the terminal set $\mathbf{X}_{f}$ and cost $V(\cdot)$ are used for stability purposes, and can be synthesised using linear offline procedures, as detailed in \cite{morato2026nonlinearIQCs} (out of the present scope).
+%
+In NMPC, a sliding-horizon paradigm is used, which means that after solving \eqref{eq:qlpv_nmpc_optimization}, only the first element of the optimal input is applied to the system, i.e. $u(k)=u^{\star}(k\mid k) = I_U U_k^\star$, and then the procedure is repeated for all successive samples \cite{camacho2013model}.
+
+\subsection{\texttt{CHRONOS} implementation}
+\label{subsec:chronos_implementation}
+The formulation of the predictive control problem using the LPV approach, as presented above, preserves a convex optimisation structure to be solved at each sample, once the estimated parameter trajectory is defined. To exploit this structure in the numerical solution related to the QP in \eqref{eq:qlpv_nmpc_optimization}, we employ \texttt{CHRONOS}, a novel solver dedicated for embedded LPV NMPC applications under strict sampling periods \cite{borrell2025chronos}.
+
+\texttt{CHRONOS} employs a classical primal only log-barrier interior point method using Riccati recursions to solve the KKT linear system arising from the the convex optimization problem posed when applying LPV NMPC. Its implementation also incorporates line-search procedures, slack variables to handle feasibility recovery and warm-start strategies, and robustness and stability arguments \cite{borrell2025chronos}.
+%
+%\textcolor{red}{In general to discuss a bit :), line search is true, warm-start kind of but true, feasibility recovery not so true directly (but it has slack variables that in principle should make infeasibilty impossible, unless the system is very unstable and the A matrix explodes hahahaha)}
+
+\texttt{CHRONOS} comprises two implementation phases. First, during an offline preparations stage, the prediction horizon $N_p$, the weighting matrices $Q$, $R$, and $P$, the constraints sets $\mathcal{X}$ and $\mathcal{U}$, the terminal ingredients, and the numerical solver parameters are defined. All optimisation structures and memory units are also initialised. Then, during the online implementation, the solver operates as follows:
+\begin{itemize}
+    \item[(\textit{i})] the current states $x(k)$ are measured and the estimated parameter trajectory $\widehat{P}_{k}$ is generated;
+    \item[(\textit{ii})] The LPV prediction matrices ($\mathcal{A}(\hat{P}_k)$ and $\mathcal{B}(\hat{P}_k)$ from \eqref{eq:true_lifted_prediction}) are prepared in the form of a dynamic update functions\footnote{Because $\widehat{P}_{k}$ is defined before the problem is solved, all prediction-model matrices remain known during the optimisation, thereby preserving the convex structure of the formulation in \eqref{eq:qlpv_nmpc_optimization}.};
+    \item[(\textit{iii})] The optimisation problem is solved\footnote{Information from the previous solution may also be used to initialise the next problem, exploiting the expected proximity between solutions computed at consecutive sampling instants \cite{boyd2004convex}.} using the primal solution and the control law $u(k)$ obtained.
+\end{itemize}
+In addition to the state and input constraints considered in \eqref{eq:qlpv_nmpc_optimization}, \texttt{CHRONOS} also allows to consider generic constraints over input variations and user-defined outputs. The solver is fully compatible with C/C++ code generation through Matlab \texttt{coder}, which also facilitates its application in embedded systems and environments subject to real-time requirements.
+%
+%
+\section{Scheduling trajectory estimation}
+\label{sec3}
+\noindent As discussed in Sec.~\ref{subsec:qlpv_prediction_estimated_trajectory}, the qLPV NMPC formulation requires a future scheduling trajectory estimate $\widehat{P}_{k}$ to assemble the involved QP. To this purpose, different estimation strategies can be employed, imposing distinct trade-offs between prediction accuracy and online computational burden \cite{sanches2025interior}.
+
+In particular, we consider four different scheduling trajectory estimation schemes from the literature, that are implemented within \texttt{CHRONOS}: the frozen approach, a warm-start evaluation strategy and the iterative function-based method from \cite{cisneros2016}, and the Taylor-based recursive extrapolation scheme from \cite{morato2022}. %To preserve the modular architecture of the solver, all strategies are implemented through a common trajectory-estimation routine, which receives the current state $x(k)$, information from the previous NMPC solution, namely $\widehat{X}_{k-1}^{\star}$ and $\widehat{P}_{k-1}$ and the scheduling parameter bounds $\underline{\rho}$ and $\overline{\rho}$ associated to $\mathcal{P}$. Thus, it returns the trajectory estimate $\widehat{P}_{k}$ which is employed to construct the future state and input predictions using the LPV model.
+%
+Our implementation dimensions all buffer vectors on the problem dimensions ($N_p$, $n_x$, and $n_\rho$), which are allocated during the offline initialisation. Hence, no dynamic memory allocation is required during the online implementation, preserving compatibility with the code-generation workflow of \texttt{CHRONOS}. Next, we revisit each estimation technique.
+%
+%
+%
+\subsection{Frozen scheduling trajectory}
+%
+The simplest approximation consists in evaluating the scheduling proxy at the current measured state, i.e. $\rho(k)=f_\rho(x(k))$ and keeping this value constant throughout the prediction horizon. Simply, the estimation yields $\hat{P}_k = \text{col}(\rho(k), \cdots \rho(k))$.
+
+%$$$$\widehat{P}_{k} = \operatorname{col}\!\left(
+        % \rho(k),\ldots,\rho(k)\right)\,.$$
+
+This strategy requires only one evaluation of the nonlinear function $f_\rho(\cdot)$ and therefore introduces negligible computational burden, being widely adopted in literature and experimental implementations, cf.
+\cite{alcala2020autonomous,sanches2026path}. However, it neglects the scheduling variations and may consequently introduce significant prediction errors for fast nonlinear transients.
+%
+%
+%
+\subsection{Warm-start evaluation}
+%
+A more informative scheduling trajectory is obtained by exploiting the state trajectory predicted at the previous sampling instant. Since \texttt{CHRONOS} already stores the previous optimal state trajectory (for warm-starting the solver), corresponding scheduling predictions can be mapped directly using $\rho(k+j\mid k) \approx f_\rho\!\left(x^{\star}(k+j\mid k-1)\right)$, thereby constructing the vector $\widehat{P}_k=\text{col}(\rho(k),\rho(k+1\mid k),\dots,\rho(k+N_p-1\mid k))$.
+
+The main computational cost of this strategy is associated with the repeated evaluation of the scheduling function $f_\rho(\cdot)$. In particular, the scheduling proxy must be evaluated $N_p$ times, per sample, over states of dimension $n_x$. For nonlinear systems with several parameters and states, such calculations are algebraically complex and the corresponding computational cost may therefore be non-negligible. %Note that, for the initial sample, $k=0$, when no previous optimal solution is available, the frozen estimate is employed.
+%
+%
+%
+\subsection{Iterative estimation}
+%
+The iterative qLPV strategy proposed in \cite{cisneros2016} is able to improve consistency between the predicted state and scheduling trajectories by repeatedly updating the scheduling estimate and resolving the QP within the same sampling interval.
+
+Let $l$ denote the iteration index (sub-iterations at sample $k$). The procedure is initialised with a frozen trajectory estimate $\widehat{P}_{k}^{0}$. For each iteration, the QP from \eqref{eq:qlpv_nmpc_optimization} is solved using the prediction generated from $\widehat{P}_{k}^{l}$, yielding the corresponding predicted state trajectory $\widehat{X}_{k}^{l}$. Then, the scheduling trajectory is updated as $\widehat{P}_{k}^{l+1} = \text{col}\Big(\rho(k),f_\rho(x^{l}(k+1\mid k)),\dots,f_\rho(x^{l}(k+N_p-1\mid k)\Big)$. The QP is solved again. The procedure is repeated until a threshold criterion $\left\|\widehat{P}_{k}^{l}-\widehat{P}_{k}^{l-}
+    \right\|_{\infty}<\epsilon$ or a maximal number of prescribed iterations $l= l_{\max}$ is reached.
+
+Since \texttt{CHRONOS} explicitly retains the predicted state trajectory associated with each QP solution, the state trajectory is directly available and no additional forward simulation is required. The main drawback of this approach is computational. Each trajectory update requires the solution of an additional QP, and convergence of the fixed-point iteration is not guaranteed in general. Moreover, allowing an unrestricted number of iterations would introduce a variable execution time, which is undesirable in embedded real-time applications. For this reason, the implementation considered herein imposes the deterministic upper bound $l_{\max}$ on the number of QP solutions from each sampling instant.
+%
+%
+%
+\subsection{Taylor-based recursive extrapolation}
+%
+The Taylor-based recursive extrapolation method proposed in \cite{morato2022} provides an alternative mechanism for updating the scheduling trajectory while retaining a single QP solution per sampling instant, with comparable computational complexity to the frozen method. To this end, we assume that $f_\rho(\cdot)$ is continuously differentiable w.r.t. states and that its derivatives are bounded. Then, at each sampling instant, the Jacobian of the scheduling proxy is evaluated w.r.t. the measured state, i.e.
+\begin{equation}
+    \sigma_k
+    :=
+    \left.
+    \frac{\partial f_\rho(x)}
+    {\partial x}
+    \right|_{x(k)}
+    \in
+    \mathbb{R}^{n_\rho\times n_x}.
+    \label{eq:jacobian}
+\end{equation}
+Then, the predicted state deviation is computed as $\Delta x(k+j) := x(k)-x^{\star}(k+j\mid k-1), \forall j \in \mathbb{N}_{[0,N_p]}$. By propagating the involved prediction along the prediction horizon, using the local derivative of the scheduling proxy in order to correct the shifted scheduling trajectory from the previous NMPC solution, we obtain, for $j=1,\ldots,N_p-1$:
+\begin{equation}
+    \rho(k+j\mid k)
+    =
+    \operatorname{sat}_{\mathcal{P}}\!\left(
+        \rho(k+j\mid k-1)
+        +
+        \sigma_k\Delta x(k+j)
+    \right),
+    \label{eq:taylor_estimate}
+\end{equation}
+where the operator
+$\operatorname{sat}_{\mathcal{P}}(\cdot)$ acts as component-wise saturation function w.r..t the scheduling set $\mathcal{P}$. It serves to ensure that the estimated trajectory remains within the validity region of the qLPV embedding.
+%This projection is particularly relevant whenever the local first-order approximation becomes inaccurate, for instance under large prediction errors or strongly nonlinear scheduling maps.
+
+%We notice that the final scheduling element, which is not directly available after shifting $\widehat{P}_{k-1}$, is obtained by repeating the terminal available value, as done in standard MPC warm-start.
+
+In synthesis, the measurements available at sample $k$ are used to compensate, using a first-order linearisation, the prediction error generated at sample $k-1$. The Jacobian $\sigma_k$ is analytically derived offline and exported as a code-generated function. Hence, the online computational burden is limited to one evaluation of $f_\rho(\cdot)$, one Jacobian evaluation, and $N_p-1$ matrix-vector products, while the NMPC problem itself is solved only once per sample.
+%
+%
+%
+% \subsection{Computational comparison}
+
+% Table~\ref{tab:complexity} summarises the main online operations associated with the four trajectory-estimation strategies. The frozen, warm-start, and Taylor-based recursive methods require only one QP solution per sampling instant and differ primarily in the number and type of scheduling-map evaluations performed before the optimisation is assembled. Conversely, the iterative method may require up to $l_{\max}$ QP solutions per sample and therefore introduces a significantly larger computational burden.
+
+% These differences are particularly relevant for embedded NMPC applications under strict sampling constraints. Their impact on prediction quality, closed-loop performance, and execution time is assessed for the Furuta pendulum benchmark in Sec.~\ref{sec:resultados}.
+% \begin{table}[htb]
+% \centering
+% \caption{Online cost per sampling instant of each scheduling-estimation strategy.}
+% \label{tab:complexity}
+% \setlength{\tabcolsep}{4pt}
+% \begin{tabular}{lccc}
+% \hline
+% Strategy & Eval. of $f_\rho$ & Eval. of $\sigma_k$ & QPs \\
+% \hline
+% Frozen \cite{morato2021frozen}
+% & $1$ & -- & $1$ \\
+% Warm-start \cite{sanches2025lpvpilot}
+% & $N_p$ & -- & $1$ \\
+% Taylor recursive \cite{morato2022}
+% & $1$ & $1$ & $1$ \\
+% Iterative \cite{cisneros2016}
+% & $\leq 1+l_{\max}(N_p-1)$ & -- & $\leq l_{\max}$ \\
+% \hline
+% \end{tabular}
+% \end{table}
+%
+%
+%
+% ---------------------------------------------------------------------------------------------------------------------
+% Seção 4 revisada (Alison, 01/12/2026): mudanças em ROXO. Referências novas em refs_modelo.bib.
+% ---------------------------------------------------------------------------------------------------------------------
+
+\section{The Low-Cost Furuta Pendulum Benchmark}
+\label{sec:furuta_modeling}
+\noindent In this work, to evaluate the qLPV NMPC formulation and the different scheduling-trajectory estimation, we consider the Furuta pendulum nonlinear benchmark \cite{furuta1992}. This plant is an under-actuated mechanical system composed of a horizontal rotary arm and a pendulum free to rotate along the vertical plane. It is nonlinear, coupled, and has an unstable equilibrium and fast dynamics, making it particularly suitable for assessing NMPC under demanding operating conditions (both in terms of solution numerics and control performance).
+
+In Fig.~\ref{fig:furuta_pendulum}, we present a schematic representation of this system, including the adopted reference for the angular position of the rotary arm ($\theta_1$) and the pendulum's angle ($\theta_2$).
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.5\columnwidth]{./img/pendulo_furuta.pdf}
+    \caption{Schematic representation of the Furuta pendulum.}
+    \label{fig:furuta_pendulum}
+\end{figure}
+
+The pendulum's nonlinear dynamics are derived from standard Euler-Lagrange equations and {\color{purple}the assumptions of rigid links and lumped viscous friction at both joints. The model is written with a torque $u(t)$ acting on the arm, which is the standard form in the literature; the platform, however, is actuated by a stepper motor, which imposes the arm acceleration rather than a torque. How the torque-input model is mapped onto this actuator is detailed in Sec.~\ref{subsec:stepper_mapping}.} The generalised coordinates are defined as $q(t) = \text{col}(\theta_1(t),\theta_2(t))$. The upright position is implied for $\theta_2(t)=0$, representing an unstable equilibrium. The mechanical dynamics are given by
+\begin{equation}
+\label{eq:continuous_robotic_structure}
+\begin{aligned}
+M(q(t))\ddot{q}(t)
+={}&
+bu(t)
+-
+F\dot{q}(t)
+\\
+&-
+N(q(t),\dot{q}(t))
+\dot{q}(t)
+-
+d(q(t)),
+\end{aligned}
+\end{equation}
+where $u(t)$ denotes the {\color{purple}(virtual)} torque applied to the rotary arm, \begin{equation}
+\nonumber
+M(q(t))
+=
+\begin{bmatrix}
+\alpha+\beta\sin^2\theta_2(t)
+&
+\gamma\cos\theta_2(t)
+\\
+\gamma\cos\theta_2(t)
+&
+\delta
+\end{bmatrix}
+\end{equation} is an inertia matrix, and the Coriolis-centrifugal terms are \begin{equation}
+\nonumber
+\resizebox{0.98\columnwidth}{!}{$
+N(q(t),\dot{q}(t))
+=
+\begin{bmatrix}
+\beta\dot{\theta}_2(t)\sin(2\theta_2(t))
+&
+-\gamma\dot{\theta}_2(t)\sin\theta_2(t)
+\\
+-\tfrac{1}{2}\beta\dot{\theta}_1(t)\sin(2\theta_2(t))
+&
+0
+\end{bmatrix}
+$}.
+\end{equation}
+$F=\text{diag}(\mu_1,\mu_2)$ is a viscous friction, while $d(q)=\text{col}(0,-\eta\sin\theta_2(t))$ stands for the gravitational pull; the input term is $b = \text{col}(1,0)$. The lumped mechanical parameters are defined as $\alpha = I_1+m_2L_1^2$, $\beta = m_2l_2^2$, $\gamma = m_2L_1l_2$, $\delta = I_2+m_2l_2^2$, and $\eta = m_2gl_2$, where $m_2$ denotes the pendulum mass, $L_1$ the rotary-arm length, $l_2$ the distance between the pendulum joint and its centre of mass. $I_1$ and $I_2$ are the corresponding moments of inertia, and $\mu_1$ and $\mu_2$ the viscous friction coefficients at the arm and pendulum joints.
+
+Next, we define the unnormalised $\sinc$ function as
+\begin{equation}
+\label{eq:discrete_sinc_function}
+\sinc(\theta)
+=
+\begin{cases}
+\dfrac{\sin\theta}
+{\theta},
+&
+\theta\neq0,
+\\[6pt]
+1,
+&
+\theta=0,
+\end{cases}
+\end{equation}
+which enables us to factorise the gravitational term exactly as $d(q)=S(\theta_2)q$, with $S(\theta_2):=\text{diag}(0,-\eta\sinc\theta_2)$, removing the singularity at the upright equilibrium.
+
+In state-space, we define $x(t) = \text{col}(q(t),\dot{q}(t))$ to obtain a nonlinear relation
+$\dot{x}(t) = f_c\bigl(x(t),u(t)\bigr)$. {\color{red}It is written exactly as $\dot{x} = A_c(x)x+B_c(x)u$, with $B_c(x):=\text{col}(0,M^{-1}(q)b)$ and}
+
+
+{\color{red}
+\resizebox{\columnwidth}{!}{$A_c(x):=\left[\begin{array}{cc}
+0_2& I_2
+\\ -M^{-1}(q)S(\theta_2) & -M^{-1}(q)
+\Bigl[N(q,\dot{q}) +F\Bigr]  \end{array}\right].$}}
+
+To generate our scheduling parameters, we consider eight scheduling variables $\rho(k)
+=
+\operatorname{col}\!\left(
+\rho_1(k),\ldots,\rho_8(k)
+\right)$. The inverse of $M(q)$ is evaluated algebraically as
+\begin{equation}
+\label{eq:inertia_inverse}
+M^{-1}(q)
+=
+\frac{1}{D}
+\begin{bmatrix}
+\delta
+&
+-\gamma\cos\theta_2
+\\
+-\gamma\cos\theta_2
+&
+\alpha+\beta\sin^2\theta_2
+\end{bmatrix},
+\end{equation}
+for the determinant $D:=\delta
+\left(
+\alpha+\beta\sin^2\theta_2
+\right) - \gamma^2\cos^2\theta_2 > 0$. {\color{purple}Positivity holds for every $\theta_2$, since $D\geq\alpha\delta-\gamma^2 = I_1I_2+m_2(I_1l_2^2+I_2L_1^2)>0$.} Accordingly, we use the following nonlinear scheduling terms:
+{\color{red}
+\begin{equation}
+\label{eq:discrete_scheduling_components}
+\begin{aligned}
+\rho_1
+&=
+-\frac{1}{D}\,
+\eta\gamma\cos\theta_2\sinc\theta_2,
+\\
+\rho_2
+&=
+\frac{1}{D}\,
+\eta
+\left(
+\alpha+\beta\sin^2\theta_2
+\right)
+\sinc\theta_2,
+\\
+\rho_3
+&=
+-
+\frac{1}{D}
+\Bigl[
+\delta
+\left(
+\mu_1
++
+\beta\dot\theta_2\sin2\theta_2
+\right)
+\\
+&\hspace{12mm}
++
+\tfrac{1}{2}
+\beta\gamma
+\dot\theta_1
+\cos\theta_2
+\sin2\theta_2
+\Bigr],
+\\
+\rho_4
+&=
+\frac{1}{D}
+\gamma
+\left(
+\delta\dot\theta_2\sin\theta_2
++
+\mu_2\cos\theta_2
+\right),
+\\
+\rho_5
+&=
+\frac{1}{D}
+\Bigl[
+\tfrac{1}{2}
+\beta
+\left(
+\alpha+\beta\sin^2\theta_2
+\right)
+\dot\theta_1
+\sin2\theta_2
+\\
+&\hspace{9mm}
++
+\gamma\cos\theta_2
+\left(
+\mu_1
++
+\beta\dot\theta_2\sin2\theta_2
+\right)
+\Bigr],
+\\
+\rho_6
+&=
+-
+\frac{1}{D}
+\Bigl[
+\left(
+\alpha+\beta\sin^2\theta_2
+\right)\mu_2
+\\
+&\hspace{12mm}
++
+\gamma^2
+\dot\theta_2
+\cos\theta_2
+\sin\theta_2
+\Bigr],
+\\
+\rho_7
+&=
+\frac{1}{D}\delta,
+\qquad \text{and }
+\rho_8
+=
+-\frac{1}{D}\gamma\cos\theta_2.
+\end{aligned}
+\end{equation}
+}
+{\color{purple}The terms $\rho_1$, $\rho_2$, $\rho_7$ and $\rho_8$ depend only on $\theta_2$ and are bounded by construction, whereas $\rho_3$ to $\rho_6$ grow linearly with the joint velocities. To guarantee a compact scheduling set $\mathcal{P}$ (cf. Sec.~\ref{subsec:generic_qlpv_embedding}) for any measured or predicted state, the velocities entering $f_\rho(\cdot)$ are saturated, i.e. $\dot\theta_i$ is replaced by $\sat(\dot\theta_i,\overline{\dot\theta})$ in \eqref{eq:discrete_scheduling_components}, with $\overline{\dot\theta}=25$~rad/s, which is the arm velocity limit of the stepper drive (Sec.~\ref{subsec:stepper_mapping}). Within the admissible region $\vert\dot\theta_i\vert\leq\overline{\dot\theta}$, the embedding remains exact.}
+
+{\color{red}With these scheduling parameters, $A_c$ and $B_c$ become affine in $\rho$:
+\begin{equation}
+\nonumber
+\left(A_c(\rho),B_c(\rho)\right):=
+\left[\begin{array}{cccc|c}
+0 & 0 & 1 & 0 & 0\\
+0 & 0 & 0 & 1 & 0 \\
+0 & \rho_1 & \rho_3 & \rho_4 & \rho_7 \\
+0 & \rho_2 & \rho_5 & \rho_6 & \rho_8
+\end{array}\right] \text{.}
+\end{equation}
+Then, we retrieve the qLPV discrete-time model from Eq.~\eqref{eq:generic_qlpv_model} through an exact zero-order hold (ZOH) discretisation {\color{purple}over each prediction stage $j$, of length $h_j$}, i.e. holding $u$ constant over each {\color{purple}stage} {\color{red}and taking $\rho$ as the average of its values at the beginning and at the end of the {\color{purple}stage}}:
+\begin{equation}
+\label{eq:zoh_discretisation}
+\begin{bmatrix}
+A_j(\rho) & B_j(\rho)\\
+0 & 1
+\end{bmatrix}
+:=
+\exp\!\left({\color{purple}h_j}
+\begin{bmatrix}
+A_c(\rho) & B_c(\rho)\\
+0 & 0
+\end{bmatrix}\right).
+\end{equation}
+{\color{purple}For a uniform grid, $h_j=T_s=20$~ms for all $j$. The embedded implementation also allows a non-uniform grid, in which $h_j$ grows linearly along the horizon so that few stages cover a long prediction window; this is detailed in Sec.~\ref{sec:experimental_results}.} We note that, although $A_c(\rho)$ and $B_c(\rho)$ are affine in $\rho$, the resulting discrete-time matrices $A(\rho)$ and $B(\rho)$ are not. This does not affect the NMPC formulation: once $\widehat{P}_k$ is given, each stage matrix in \eqref{eq:qlpv_nmpc_optimization} is evaluated numerically through \eqref{eq:zoh_discretisation}, and the sampled problem remains a QP.}
+Since all state variables are assumed to be measurable, we consider the states as the outputs, i.e. $y(k)=x(k)$.
+
+\subsection{Our experimental setup}
+\textcolor{red}{Bruno}
+
+{\color{purple}
+\subsection{Stepper-motor actuation and virtual-torque mapping}
+\label{subsec:stepper_mapping}
+The arm of the low-cost platform is driven directly by a stepper motor ($200$ steps/rev with $1/16$ microstepping, i.e. $3200$ microsteps per revolution, about $1.96$~mrad per microstep), instead of a torque-controlled DC motor. A stepper motor driven in open loop does not impose a torque: as long as no steps are lost, the arm follows the commanded motion, and its angle $\theta_1$ is known from the step count. We therefore take the arm acceleration $a(t):=\ddot\theta_1(t)$ as the physical input of the plant. It is realised by a $1$~kHz loop that integrates $a(t)$ into the step-pulse rate and saturates $\vert\dot\theta_1\vert\leq25$~rad/s and $\vert a\vert\leq a_{\max}=300$~rad/s$^2$.
+
+With $\ddot\theta_1$ imposed, the first row of \eqref{eq:continuous_robotic_structure}, which carries the motor and arm parameters, is no longer needed to describe the plant: the motor delivers whatever torque is required to follow the commanded motion. Only the second row remains,
+\begin{equation}
+\label{eq:pendulum_acc}
+\delta\ddot\theta_2
+=
+\eta\sin\theta_2
++
+\tfrac{1}{2}\beta\dot\theta_1^2\sin2\theta_2
+-
+\mu_2\dot\theta_2
+-
+\gamma\cos\theta_2\,a,
+\end{equation}
+which is the acceleration-input form of the rotary pendulum commonly used for swing-up design \cite{astrom2000swinging,fantoni2002nonlinear}. Equation \eqref{eq:pendulum_acc} is exactly the system obtained from \eqref{eq:continuous_robotic_structure} by collocated partial feedback linearisation \cite{spong1994partial}: there, the torque is computed from the inverse dynamics so that $\ddot\theta_1$ equals a new input; here, the stepper motor and its driver realise this inner loop in hardware.
+
+Instead of deriving a second qLPV embedding for \eqref{eq:pendulum_acc}, we keep the torque-input qLPV model of the previous section in the NMPC and invert the mapping. At each sample, the NMPC computes a virtual torque $u(k)$, and the commanded acceleration is obtained from the first row of the same model:
+\begin{equation}
+\label{eq:acc_map}
+\begin{aligned}
+a(k)
+&=
+\Bigl[M^{-1}(q)\bigl(bu-(N(q,\dot q)+F)\dot q-d(q)\bigr)\Bigr]_1
+\\
+&=
+\rho_1\theta_2+\rho_3\dot\theta_1+\rho_4\dot\theta_2+\rho_7u(k),
+\end{aligned}
+\end{equation}
+evaluated at the current state, with the same scheduling parameters $\rho(k)$ already computed for the NMPC. The cost of this mapping is therefore negligible. Substituting \eqref{eq:acc_map} into \eqref{eq:pendulum_acc} recovers exactly the second row of \eqref{eq:continuous_robotic_structure}, so the closed loop seen by the NMPC is that of the torque model with a \emph{virtual} arm of inertia $I_1$ and friction $\mu_1$.
+
+As a consequence, $I_1$ and $\mu_1$ are no longer physical quantities but design parameters: they set how much arm acceleration a unit of virtual torque produces (near rest, $\ddot\theta_1\approx u/\alpha$; with $I_1=5\times10^{-3}$~kg\,m$^2$, $1/\alpha\approx197$~rad\,s$^{-2}$ per N\,m), and hence scale the input weight and the input bounds of the NMPC. Only $L_1$, $m_2$, $l_2$, $I_2$ and $\mu_2$ must be identified (Sec.~\ref{subsec:identification}). This compensation relies on the motor not losing steps, since $\theta_1$ is not measured independently; this is why the commanded acceleration is saturated at $a_{\max}$ before being sent to the drive.
+% TODO (Alison): o ini usa |u| <= 2,5 (a virtual até ~490 rad/s²) e o firmware corta em 300; a Sec. de simulação
+% fala em |u| <= 0,6. Decidir qual configuração vai no artigo e deixar |u|max <= alpha*a_max (~1,5) se for o caso.
+}
+
+\subsection{\textcolor{red}{Parameter's identification}}
+\label{subsec:identification}
+{
+\color{red}
+Once the Furuta pendulum is built, we obtained its parameters for modelling completion. {\color{purple}Since the arm motion is imposed by the stepper motor, only the pendulum-side parameters need to be identified.} The pendulum parameters were identified through a combination of direct measurements and dynamical experiments. First, the rotary-arm length $L_1$ {\color{purple}(from the motor shaft to the mid-plane of the pendulum link)} and the pendulum mass $m_2$ were directly measured, yielding $L_1 = {\color{purple}0.073}$~m and $m_2 = {\color{purple}13.3\times10^{-3}}$~kg. {\color{purple}The pendulum shaft has its centre of mass on the $\theta_2$ axis, so it does not contribute to $m_2l_2$, and its axial inertia (about $2\times10^{-7}$~kg\,m$^2$) is neglected.}
+
+Subsequently, to determine the exact location of the pendulum's centre of mass, a static balance test was performed. By balancing the pendulum link on a narrow support, the centre of mass was precisely located, allowing us to measure the distance from the pendulum joint to this point, resulting in $l_2 = {\color{purple}0.084}$~m.
+
+Finally, the dynamical parameters (specifically the pendulum's moment of inertia $I_2$ and the viscous friction coefficient $\mu_2$ at the joint) were estimated through a free-swinging response test. The pendulum was released from a non-zero initial angle while keeping the rotary arm fixed. {\color{purple}For small oscillations around the downward position, \eqref{eq:pendulum_acc} with $a=0$ gives the natural frequency $\omega_n=\sqrt{\eta/\delta}$, hence $I_2=m_2gl_2/\omega_n^2-m_2l_2^2$. The measured period of $0.678$~s ($\omega_n=9.29$~rad/s) yields $I_2 = 3.30\times10^{-5}~\mathrm{kg\cdot m^2}$. The decay of the oscillation gives a damping ratio $\zeta\approx0.078$, i.e. an equivalent viscous coefficient $\mu_2=2\zeta\omega_n\delta\approx1.85\times10^{-4}~\mathrm{N\cdot m\cdot s/rad}$. However, the amplitude decays almost linearly (about $0.075$~rad per half cycle), which indicates that the pivot friction is mainly dry (Coulomb), with $T_c\approx4\times10^{-4}$~N\,m. Since the model only has viscous friction, $\mu_2$ is an equivalent value; the NMPC uses $\mu_2=3.0\times10^{-4}~\mathrm{N\cdot m\cdot s/rad}$, chosen in simulation against a plant with dry friction. The arm parameters are not identified: they define the virtual arm of Sec.~\ref{subsec:stepper_mapping}, with $I_1 = 5\times10^{-3}~\mathrm{kg\cdot m^2}$ and $\mu_1 = 10^{-3}~\mathrm{N\cdot m\cdot s/rad}$.}
+}
+
+Next, we employ numerical simulation to evaluate the performance of this system under qLPV NMPC control using \texttt{CHRONOS} and the different scheduling estimation algorithms.
+
+\section{Simulation results}
+\label{sec:resultados}
+\noindent In this Section, we evaluate the LPV model predictive control system implemented via \texttt{CHRONOS}, alongside the different prediction strategies for the future scheduling parameters detailed in Sec.~\ref{sec3}, considering the Furuta pendulum presented in Sec.~\ref{sec:furuta_modeling}. To this end, we evaluate the obtained performance, the evolution of the parametric estimates, and the processing time required to determine each control action.
+
+\textcolor{blue}{To this end, we configure our LPV NMPC algorithms with a sampling period of $T_s=20$ ms, a prediction horizon of $N_p=40$ steps, and weighting matrices $Q=\operatorname{diag}(10,100,5,1)$ and $R=100$. The Furuta pendulum is controlled subject to torque constraints $u\in[-0.6,\,0.6]\,\mathrm{N\,m}$, position constraints $\vert{}\theta_1\vert{}\leq\pi\,\mathrm{rad}$, and velocity constraints $\vert{}\dot{\theta}_i\vert{}\leq30\,\mathrm{rad/s}$, with $i\in\{1,2\}$. These state bounds are implemented as soft constraints, with slack variables penalized by a weight of $10^3$.}
+
+Next, we implement the four different LPV NMPC approaches described in Sec.~\ref{sec3}. Specifically, the iterative approach is implemented\footnote{The outer loop is terminated when $\Vert{}\widehat{P}_k^{\,l+1}-\widehat{P}_k^{\,l}\Vert{}_\infty<\epsilon$, or when the maximum number of QP solutions is reached. These criteria do not correspond to the tolerances or the inner iteration limit of each QP solver.} with a maximum limit of $l_{\max}=5$ iterations and a convergence tolerance of $\epsilon=10^{-3}$. Furthermore, we consider a $25$ s simulation scenario, starting from the downward resting initial condition $x(0)=\operatorname{col}(0,\pi,0,0)$. Initially, the control system must perform the swing-up manoeuvre, regulating the states to the origin. At time $t=11\,\mathrm{s}$, a non-zero reference for the arm position $\theta_1$ is introduced, and an input disturbance is applied at $t=20$ s.
+
+Due to the involved prediction uncertainty, the frozen strategy is unable to perform the swing-up manoeuvre. Therefore, we compare the control performance across the complete scenario using only the remaining three approaches. Accordingly, we present in Fig.~\ref{fig:resultados_estados} the resulting trajectories for the Furuta's angular positions (states) and the applied torque (NMPC law). The warm-start and iterative scheduling trajectory estimation approaches yield similar results, {\color{red}completing the swing-up in $2.4$~s and $0.5$~s, respectively, whereas the Taylor extrapolation requires about $11.0$~s, with repeated swings. For readability, the latter is omitted from Figs.~\ref{fig:resultados_estados} and~\ref{fig:resultados_computacionais} and reported only in Table~\ref{tab:resultados}.} Regarding reference tracking and disturbance rejection, all three strategies perform equivalently. This occurs because the prediction uncertainty in these scenarios is smaller, as the states remain within the vicinity of the equilibrium point.
+
+Furthermore, Fig.~\ref{fig:resultados_computacionais}(a) compares the computational time required to compute the control law using \texttt{CHRONOS} under each approach. The iterative method demands a higher numerical effort during the initial transient, where updating $\widehat{P}_k$ requires a larger number of successive QP solutions (up to five per sample, and later, a single solution for {\color{red}$99\%$} of the subsequent samples). The average time observed across all strategies is less than $10$ ms, which is compatible with embedded applications under hard real-time constraints. The Taylor approach yields an average time approximately {\color{red}$26\%$ higher} than the iterative method, while the warm-start approach achieves the lowest average time among those evaluated.
+
+Quantitatively, the iterative estimation presents an RMS cost similar to (but slightly better than) the warm-start method, albeit with an average computational time roughly {\color{red}$2\%$} slower. The Taylor method, on the other hand, yields a higher RMS cost, which is heavily influenced by spikes in the cost series. This metric should be interpreted alongside the angular responses: {\color{red}it stems from the prolonged swing-up}, but the difference in RMS does not imply a uniform performance deterioration throughout the entire trial.
+
+%Regarding compliance with the sampling period, the warm-start, iterative, and Taylor approaches yield, respectively, $11$, $87$, and $6$ samples where $t_c(k)>T_s$, corresponding to $0.88\%$, $6.96\%$, and $0.48\%$ of the records. The warm-start deadline misses occur exclusively during the initial transient. For the iterative estimation, 83 out of 87 occurrences are concentrated in this stage, with the remainder appearing after the disturbance. For the Taylor method, the violations are predominantly isolated events. The maximum recorded computational times are $28.6\,\mathrm{ms}$, $96.1\,\mathrm{ms}$, and $49.0\,\mathrm{ms}$ for the warm-start, iterative, and Taylor strategies, respectively. Thus, Taylor exhibits the lowest frequency of deadline misses, whereas warm-start presents the lowest average and maximum times. Although the sampling period is respected for the vast majority of samples, the observed misses prevent us from concluding that the deadline was strictly met throughout the entire execution. These results characterize the processing times of the evaluated simulations without establishing a hard real-time operation guarantee.
+
+For comparison purposes, Fig.~\ref{fig:resultados_computacionais}(b) illustrates the norms of the future scheduling parameter trajectories $\Vert{}P_k\Vert{}_2$ and their respective estimates $\Vert{}\widehat{P}_k\Vert{}_2$ under the different approaches. As can be observed, there is uncertainty during stabilization, but convergence is achieved after a certain time interval, as theoretically established (cf. \cite{morato2022,cisneros2016}).
+
+Table~\ref{tab:resultados} summarizes the average computational time, the root mean square (RMS) of the recorded cost, and the percentage of samples exceeding the sampling period ($t_c(k)>T_s$). The cost exported by the implementation is denoted by $J_k^{\mathrm{reg}}$ and is computed based on the state predictions and torque increments, excluding slack variable penalties. This notation distinguishes the recorded metric from the full cost functional of the optimization problem. These metrics are evaluated over $N_s=1250$ valid samples for each run, retaining all recorded peaks\footnote{The average time and the RMS cost are defined as $\overline{t}_c=N_s^{-1}\sum_{k=0}^{N_s-1}t_c(k)$ and $\operatorname{RMS}(J_k^{\mathrm{reg}})=\sqrt{N_s^{-1}\sum_{k=0}^{N_s-1}(J_k^{\mathrm{reg}})^2}$, respectively.}. %The percentage of deadline misses, denoted as $p_{\mathrm{exc}}$, uses the sampling period $T_s=20\,\mathrm{ms}$ as the threshold.\footnote{It is computed as $p_{\mathrm{exc}}=(100/N_s)\sum_{k=0}^{N_s-1}\mathbf{1}_{\{t_c(k)>T_s\}}$, where the indicator function equals one if $t_c(k)>T_s$ and zero otherwise.}
+%The RMS cost of the Taylor extrapolation is higher and heavily influenced by spikes in the cost series. This metric should be interpreted alongside the angular responses: although a more prolonged transient is directly observable in Fig.~\ref{fig:resultados_estados}, the difference in RMS does not imply a uniform performance deterioration throughout the entire trial.
+\begin{figure}[htb]
+    \centering
+    %\includegraphics[width=\columnwidth]{fig1_estados.pdf}
+    \caption{Closed-loop responses for the warm-start {\color{red}and iterative} approaches: (a) arm angular position, (b) pendulum angular position, and (c) applied torque.}
+    \label{fig:resultados_estados}
+\end{figure}
+\begin{figure}[htb]
+    \centering
+    %\includegraphics[width=\columnwidth]{fig2_tempo_P.pdf}
+    \caption{Comparison of the warm-start {\color{red}and iterative} approaches: (a) computational time per sample and (b) parameter trajectory norms. In (b), the solid and dashed lines represent $\|P_k\|_2$ and $\|\widehat{P}_k\|_2$, respectively.}
+    \label{fig:resultados_computacionais}
+\end{figure}
+\begin{table}[htb]
+    \centering
+    \caption{Quantitative metrics for the full scenario}
+    \label{tab:resultados}
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{lcc}
+        \hline
+        Strategy
+        & $\overline{t}_c$ [ms]
+        & $\operatorname{RMS}(J_k^{\mathrm{reg}})$
+        \\
+        \hline
+        Frozen
+        & --
+        & --
+        \\
+        Warm-start
+        & {\color{red}$2{.}41$}
+        & {\color{red}$3{.}480\times10^{4}$}
+         \\
+        Iterative
+        & {\color{red}$2{.}47$}
+        & {\color{red}$2{.}628\times10^{3}$}
+         \\
+        Taylor
+        & {\color{red}$3{.}12$}
+        & {\color{red}$1{.}421\times10^{9}$}
+         \\
+        \hline
+    \end{tabular}
+\end{table}
+%$
+%
+%
+\section{Experimental results}
+\label{sec:experimental_results}
+{
+\color{red}
+\noindent To validate the practical viability of the proposed qLPV NMPC approach and thoroughly evaluate the real-time capabilities of \texttt{CHRONOS}, the control strategies were deployed on the physical Furuta pendulum platform described in Sec.~\ref{sec:furuta_modeling}. The embedded hardware chosen for this validation is an ESP32 microcontroller, a low-cost and widely available platform that imposes strict memory and processing constraints, making it an ideal benchmark for embedded optimisation solvers.
+
+To deploy the predictive controllers on the ESP32, both solvers must be executed in C/C++. While \texttt{acados} natively provides a C-code generation workflow that was directly utilised \citep{verschueren2022acados}, \texttt{CHRONOS} was originally implemented in MATLAB. Although \texttt{CHRONOS} supports MATLAB \texttt{coder} generation, to achieve a more lightweight, standalone, and hardware-agnostic implementation tailored for the ESP32, the solver was fully translated into standard C. To streamline this software engineering effort, a Large Language Model (Claude, Anthropic) was employed as a code-refactoring assistant. The AI-generated C translation underwent rigorous human-in-the-loop verification and numerical validation against the original MATLAB scripts to guarantee exact equivalence and numerical stability.
+
+Both the \texttt{CHRONOS} and \texttt{acados} solvers were embedded into the ESP32 to solve the NMPC problem under \textcolor{blue}{the same $T_s = 20$~ms sampling period}. The complete physical experiment, including the swing-up manoeuvre and disturbance rejection, was recorded to illustrate the closed-loop performance\footnote{A video demonstrating the experimental validation can be found at: \textcolor{blue}{[Link do youtube aqui}}.
+}
+{
+\color{red}
+The physical platform was subjected to a reference tracking and disturbance rejection scenario similar to the one simulated in Sec.~\ref{sec:resultados}. Fig.~\ref{fig:experimental_states} illustrates the real-time trajectories of the rotary arm and pendulum angles, along with the computed control torque applied by the DC motor.
+\textcolor{blue}{Temos que pensar como que vai ser a perturbação, para ela ser justa. Pois um tapa manual não vai ter a mesma força em diferentes experimentos. Talvez seja legal adicionar alguma perturbação programada? Ou sem perturbação?}
+
+\begin{figure}[htb]
+    \centering
+    \textcolor{blue}{[Gráfico comparativo do CHRONOS e do acados]}
+    \caption{Experimental closed-loop responses comparing \texttt{CHRONOS} and \texttt{acados} embedded on the ESP32.}
+    \label{fig:experimental_states}
+\end{figure}
+}
+
+\textcolor{blue}{Adicionar um parágrafo aqui analisando os resultados observados e etc...}
+
+{
+\color{red}
+Beyond control performance, another goal of this experimental setup is to evaluate the computational footprint of \texttt{CHRONOS} against the state-of-the-art \texttt{acados} solver. Fig.~\ref{fig:experimental_timing} displays the execution time per sampling instant for both solvers during the physical experiment.
+}
+
+\begin{figure}[htb]
+    \centering
+    \textcolor{blue}{Plot of execution time per sample ($t_c$) over time, comparing CHRONOS (in C) vs acados (in C)]}
+    \caption{Experimental computational time per sample evaluated on the ESP32 microcontroller.}
+    \label{fig:experimental_timing}
+\end{figure}
+
+\textcolor{blue}{Discutir os resultados e trazer métricas quantitativas em uma tabela. Daria para fazer uma tabela com métricas referentes a varios ensaios diferentes né? Falamos tipo: rodamos 10 experimentos com cada um, alternando entre um e outro para garantir que estatisticamente a comparação seja justa, e daí colocamos a média das métricas}
+
+\begin{table}[htb]
+    \centering
+    \caption{Experimental quantitative metrics evaluated on the experimental essais}
+    \label{tab:experimental_metrics}
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{lcccc}
+
+    \end{tabular}
+\end{table}
+
+\textcolor{blue}{Discutir um pouco mais os resultados, trazendo já alguns highlights, direcionando para a conclusão...}
+
+\section{Final considerations}
+\label{sec:conclusoes}
+\noindent In this work, we presented the implementation of four scheduling parameter trajectory estimation strategies using \texttt{CHRONOS}, and evaluated within NMPC algorithms to control a Furuta pendulum. This integration allows modifying the construction of $\widehat{P}_k$ while preserving the quadratic programming (QP) structure associated with each estimate. In the presented trials, the warm-start, iterative, and Taylor approaches successfully completed the swing-up manoeuvre and maintained control during the tracking and post-disturbance recovery stages, whereas the frozen strategy failed to perform the initial manoeuvre under the considered conditions.
+
+%The main contrast between the strategies arises during large-amplitude transients. The iterative estimation provides a faster settling of the arm, albeit accompanied by a higher average processing time. The warm-start method combines the lowest average computational time with a recorded cost close to that of the iterative approach, whereas the Taylor extrapolation maintains a single QP solution per sample and exhibits the lowest frequency of deadline misses, though it yields a more prolonged transient. Following stabilization, the responses become similar. Therefore, the results highlight a clear trade-off between transient performance and computational demand. No single strategy proved definitively superior across all metrics, nor did any demonstrate strict adherence to the execution deadline across all samples.
+%
+For future work, we propose a comparison with the \texttt{acados} solver under different prediction horizons and operating scenarios, alongside a direct evaluation of the estimation error between parameter trajectories, memory usage characterization, and execution time variability analysis. We also plan to implement the control system on a physical Furuta pendulum using a dedicated hardware platform. This validation will allow us to assess the control performance on the real plant—subject to measurement noise, uncertainties, and actuation limits—and to measure the complete control cycle (including data acquisition, processing, and actuation) to thoroughly examine the feasibility of real-time operation.
+
+\begin{ack}
+\noindent The Authors recognise the support from CAPES and CNPq ($304032/2019-0$, $403949/2021-1$, $406477/2022-1$). This work has been funded by European Union’s Horizon Europe research and innovation programme under the \textit{Marie Sk\l{}odowska-Curie Action} grant agreement No $101149263$ (\textit{REAL OPT $4$ CONTROL})
+\begin{center}
+\includegraphics[width=0.7\linewidth]{./img/fundingEUHorizonEurope.png}
+\end{center}
+This study was also financially supported by the Human Resources Training
+Program of the Brazilian National Agency for Petroleum, Natural Gas and Biofuels - PRH-ANP, under the
+management of the São Paulo Research Foundation (FAPESP), Brazil. Process N. $2025$/$03789$-$1$.
+\end{ack}
+%
+\bibliography{refs}
+%
+%APPENDICE
+%\appendix
+
+\end{document}
