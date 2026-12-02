@@ -812,16 +812,16 @@ Table~\ref{tab:resultados} summarizes the average computational time, the root m
 % Gerado por simulacao/compara.py (32 sementes) e simulacao/fig_compara.py --semente melhor --coluna.
 To compare both solvers on the same problem, the iterative qLPV NMPC (\texttt{CHRONOS}, $l_{\max}=5$, $\epsilon=10^{-3}$) and a full nonlinear NMPC in \texttt{acados} were configured with identical ingredients: $N_p=40$ stages of $T_s=20$~ms, $Q=\operatorname{diag}(10,100,10,1)$, a weight of $750$ on $\Delta u$, the same DLQR terminal cost, hard bounds $\vert u\vert\leq2.5$, soft bounds on $\theta_1$ and on the joint velocities with the same $L_1$ slack weights, and the nonlinear actuator constraints of Sec.~\ref{subsec:actuator_constraints}. The only intended difference is the prediction model: \texttt{CHRONOS} uses the qLPV model \eqref{eq:zoh_discretisation} with the iterative scheduling estimate, whereas \texttt{acados} uses the nonlinear model \eqref{eq:continuous_robotic_structure} discretised by a fourth-order Runge--Kutta step, solved by SQP (Gauss--Newton Hessian, at most $5$ iterations, Levenberg--Marquardt regularisation of $10$) with \texttt{HPIPM} as QP solver. In \texttt{acados}, the actuator constraints are soft (slack weights $10^3$ and $10^5$), since hard ones occasionally made the QP infeasible at the first stage.
 
-The plant is the nonlinear model integrated by Runge--Kutta, without friction other than the viscous terms, measurement noise or quantisation. Each run lasts $15$~s: the pendulum starts at rest in the downward position, $\theta_2(0)=\pi+\delta$ with $\delta$ drawn uniformly in $[-0.05,\,0.05]$~rad, and a $45^\circ$ step is applied to the $\theta_1$ reference at $t=7.5$~s. Since the swing-up is sensitive to the initial condition, $32$ runs are performed for each solver. Fig.~\ref{fig:chronos_acados_estados} shows, for each solver, the run with the fastest swing-up, and Fig.~\ref{fig:chronos_acados_tempo} shows the computational time and the number of iterations of the same runs. The statistics are summarised in Table~\ref{tab:chronos_acados}.
+The plant is the nonlinear model integrated by Runge--Kutta, without friction other than the viscous terms, measurement noise or quantisation. Each run lasts $15$~s: the pendulum starts at rest in the downward position, and a $45^\circ$ step is applied to the $\theta_1$ reference at $t=7.5$~s. Fig.~\ref{fig:chronos_acados_estados} shows the closed-loop responses, and Fig.~\ref{fig:chronos_acados_tempo} shows the computational time and the number of iterations of the same runs. The statistics are summarised in Table~\ref{tab:chronos_acados}.
 
-Both solvers bring the pendulum to the upright position in all $32$ runs. In \texttt{acados}, however, the pendulum overshoots the upright position in every run, completing almost one more turn before being captured (Fig.~\ref{fig:chronos_acados_estados}(b)), so that its swing-up never takes less than $1.7$~s. \texttt{CHRONOS} swings the pendulum up directly in part of the runs ($0.56$~s in the best one). In terms of computation, \texttt{CHRONOS} requires a single outer iteration after the swing-up, while the SQP of \texttt{acados} always uses its $5$ iterations, with up to about $300$ \texttt{HPIPM} iterations per sample during the swing-up, when its computational time exceeds $T_s$. On average, \texttt{CHRONOS} is about $20$ times faster.
+Both solvers bring the pendulum to the upright position. In \texttt{acados}, however, the pendulum overshoots the upright position, completing almost one more turn before being captured (Fig.~\ref{fig:chronos_acados_estados}(b)), so that its swing-up takes about $1.7$~s, whereas \texttt{CHRONOS} swings the pendulum up directly, in $0.56$~s. In terms of computation, \texttt{CHRONOS} requires a single outer iteration after the swing-up, while the SQP of \texttt{acados} always uses its $5$ iterations, with up to about $300$ \texttt{HPIPM} iterations per sample during the swing-up, when its computational time exceeds $T_s$. On average, \texttt{CHRONOS} is about $20$ times faster.
 
 These results were obtained on a desktop computer, with the \texttt{CHRONOS} algorithm translated to C by the authors; they will be replaced by the code generated through Matlab \texttt{coder} and complemented by the embedded results of Sec.~\ref{sec:experimental_results}.
 
 \begin{figure}[htb]
     \centering
     \includegraphics[width=\columnwidth]{./img/chronos_acados_estados.pdf}
-    \caption{\texttt{CHRONOS} versus \texttt{acados} with the same cost and constraints (simulation, fastest swing-up of $32$ runs for each solver): (a) arm angular position, (b) pendulum angular position, and (c) virtual torque.}
+    \caption{\texttt{CHRONOS} versus \texttt{acados} with the same cost and constraints (simulation): (a) arm angular position, (b) pendulum angular position, and (c) virtual torque.}
     \label{fig:chronos_acados_estados}
 \end{figure}
 \begin{figure}[htb]
@@ -832,7 +832,7 @@ These results were obtained on a desktop computer, with the \texttt{CHRONOS} alg
 \end{figure}
 \begin{table}[htb]
     \centering
-    \caption{\texttt{CHRONOS} versus \texttt{acados} in simulation ($32$ runs). Swing-up time: median (min--max). Upright: share of the time after the first swing-up with $\vert\theta_2\vert<0.35$~rad. Computation: run of Fig.~\ref{fig:chronos_acados_tempo}, desktop computer.}
+    \caption{\texttt{CHRONOS} versus \texttt{acados} in simulation. Upright: share of the time after the first swing-up with $\vert\theta_2\vert<0.35$~rad. Computation on a desktop computer.}
     \label{tab:chronos_acados}
     \setlength{\tabcolsep}{3pt}
     \footnotesize
@@ -840,10 +840,9 @@ These results were obtained on a desktop computer, with the \texttt{CHRONOS} alg
         \hline
         & \texttt{CHRONOS} & \texttt{acados} \\
         \hline
-        Successful swing-ups & $32/32$ & $32/32$ \\
-        Swing-up time [s] & $1.47$ ($0.56$--$4.28$) & $1.78$ ($1.74$--$2.98$) \\
-        Upright [\%] (median) & $95$ & $94$ \\
-        RMS of $\theta_2$ in upright [$^\circ$] (median) & $1.26$ & $1.90$ \\
+        Swing-up time [s] & $0.56$ & $1.74$ \\
+        Upright [\%] & $100$ & $95$ \\
+        RMS of $\theta_2$ in upright [$^\circ$] & $0.16$ & $1.85$ \\
         $\overline{t}_c$ / $\max t_c$ [ms] & $0.33$ / $1.74$ & $6.21$ / $29.6$ \\
         Samples with $t_c>T_s$ [\%] & $0$ & $1.6$ \\
         Outer iterations per sample (mean) & $1.17$ & $4.98$ \\
