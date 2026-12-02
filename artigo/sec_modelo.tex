@@ -1,0 +1,306 @@
+% =====================================================================================================================
+% Seção do modelo (Sec. 4 do artigo), revisada para o pêndulo real com motor de passo.
+% Em ROXO ({\color{purple} ...}): o que mudou em relação à versão anterior. O resto está como estava (inclusive o
+% vermelho que já existia). Substitui no artigo o trecho de "\section{The Low-Cost Furuta Pendulum Benchmark}" até o
+% fim de "\subsection{Parameter's identification}". A subseção "Our experimental setup" (Bruno) ficou como estava.
+%
+% Precisa no preâmbulo: nada novo (xcolor já está). Atenção: o \MMM do Marcelo também é roxo, mas vem com o
+% prefixo "Comentário (Marcelo)" em negrito, então dá para distinguir.
+% Referências novas em refs_modelo.bib (juntar ao refs.bib): spong1994partial, astrom2000swinging, fantoni2002nonlinear.
+% Rótulos novos: subsec:stepper_mapping, eq:pendulum_acc, eq:acc_map, subsec:identification.
+% =====================================================================================================================
+
+\section{The Low-Cost Furuta Pendulum Benchmark}
+\label{sec:furuta_modeling}
+\noindent In this work, to evaluate the qLPV NMPC formulation and the different scheduling-trajectory estimation, we consider the Furuta pendulum nonlinear benchmark \cite{furuta1992}. This plant is an under-actuated mechanical system composed of a horizontal rotary arm and a pendulum free to rotate along the vertical plane. It is nonlinear, coupled, and has an unstable equilibrium and fast dynamics, making it particularly suitable for assessing NMPC under demanding operating conditions (both in terms of solution numerics and control performance).
+
+In Fig.~\ref{fig:furuta_pendulum}, we present a schematic representation of this system, including the adopted reference for the angular position of the rotary arm ($\theta_1$) and the pendulum's angle ($\theta_2$).
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.5\columnwidth]{./img/pendulo_furuta.pdf}
+    \caption{Schematic representation of the Furuta pendulum.}
+    \label{fig:furuta_pendulum}
+\end{figure}
+
+The pendulum's nonlinear dynamics are derived from standard Euler-Lagrange equations and {\color{purple}the assumptions of rigid links and lumped viscous friction at both joints. The model is written with a torque $u(t)$ acting on the arm, which is the standard form in the literature; the platform, however, is actuated by a stepper motor, which imposes the arm acceleration rather than a torque. How the torque-input model is mapped onto this actuator is detailed in Sec.~\ref{subsec:stepper_mapping}.} The generalised coordinates are defined as $q(t) = \text{col}(\theta_1(t),\theta_2(t))$. The upright position is implied for $\theta_2(t)=0$, representing an unstable equilibrium. The mechanical dynamics are given by
+\begin{equation}
+\label{eq:continuous_robotic_structure}
+\begin{aligned}
+M(q(t))\ddot{q}(t)
+={}&
+bu(t)
+-
+F\dot{q}(t)
+\\
+&-
+N(q(t),\dot{q}(t))
+\dot{q}(t)
+-
+d(q(t)),
+\end{aligned}
+\end{equation}
+where $u(t)$ denotes the {\color{purple}(virtual)} torque applied to the rotary arm, \begin{equation}
+\nonumber
+M(q(t))
+=
+\begin{bmatrix}
+\alpha+\beta\sin^2\theta_2(t)
+&
+\gamma\cos\theta_2(t)
+\\
+\gamma\cos\theta_2(t)
+&
+\delta
+\end{bmatrix}
+\end{equation} is an inertia matrix, and the Coriolis-centrifugal terms are \begin{equation}
+\nonumber
+\resizebox{0.98\columnwidth}{!}{$
+N(q(t),\dot{q}(t))
+=
+\begin{bmatrix}
+\beta\dot{\theta}_2(t)\sin(2\theta_2(t))
+&
+-\gamma\dot{\theta}_2(t)\sin\theta_2(t)
+\\
+-\tfrac{1}{2}\beta\dot{\theta}_1(t)\sin(2\theta_2(t))
+&
+0
+\end{bmatrix}
+$}.
+\end{equation}
+$F=\text{diag}(\mu_1,\mu_2)$ is a viscous friction, while $d(q)=\text{col}(0,-\eta\sin\theta_2(t))$ stands for the gravitational pull; the input term is $b = \text{col}(1,0)$. The lumped mechanical parameters are defined as $\alpha = I_1+m_2L_1^2$, $\beta = m_2l_2^2$, $\gamma = m_2L_1l_2$, $\delta = I_2+m_2l_2^2$, and $\eta = m_2gl_2$, where $m_2$ denotes the pendulum mass, $L_1$ the rotary-arm length, $l_2$ the distance between the pendulum joint and its centre of mass. $I_1$ and $I_2$ are the corresponding moments of inertia, and $\mu_1$ and $\mu_2$ the viscous friction coefficients at the arm and pendulum joints.
+
+Next, we define the unnormalised $\sinc$ function as
+\begin{equation}
+\label{eq:discrete_sinc_function}
+\sinc(\theta)
+=
+\begin{cases}
+\dfrac{\sin\theta}
+{\theta},
+&
+\theta\neq0,
+\\[6pt]
+1,
+&
+\theta=0,
+\end{cases}
+\end{equation}
+which enables us to factorise the gravitational term exactly as $d(q)=S(\theta_2)q$, with $S(\theta_2):=\text{diag}(0,-\eta\sinc\theta_2)$, removing the singularity at the upright equilibrium.
+
+In state-space, we define $x(t) = \text{col}(q(t),\dot{q}(t))$ to obtain a nonlinear relation
+$\dot{x}(t) = f_c\bigl(x(t),u(t)\bigr)$. {\color{red}It is written exactly as $\dot{x} = A_c(x)x+B_c(x)u$, with $B_c(x):=\text{col}(0,M^{-1}(q)b)$ and}
+
+
+{\color{red}
+\resizebox{\columnwidth}{!}{$A_c(x):=\left[\begin{array}{cc}
+0_2& I_2
+\\ -M^{-1}(q)S(\theta_2) & -M^{-1}(q)
+\Bigl[N(q,\dot{q}) +F\Bigr]  \end{array}\right].$}}
+
+To generate our scheduling parameters, we consider eight scheduling variables $\rho(k)
+=
+\operatorname{col}\!\left(
+\rho_1(k),\ldots,\rho_8(k)
+\right)$. The inverse of $M(q)$ is evaluated algebraically as
+\begin{equation}
+\label{eq:inertia_inverse}
+M^{-1}(q)
+=
+\frac{1}{D}
+\begin{bmatrix}
+\delta
+&
+-\gamma\cos\theta_2
+\\
+-\gamma\cos\theta_2
+&
+\alpha+\beta\sin^2\theta_2
+\end{bmatrix},
+\end{equation}
+for the determinant $D:=\delta
+\left(
+\alpha+\beta\sin^2\theta_2
+\right) - \gamma^2\cos^2\theta_2 > 0$. {\color{purple}Positivity holds for every $\theta_2$, since $D\geq\alpha\delta-\gamma^2 = I_1I_2+m_2(I_1l_2^2+I_2L_1^2)>0$.} Accordingly, we use the following nonlinear scheduling terms:
+{\color{red}
+\begin{equation}
+\label{eq:discrete_scheduling_components}
+\begin{aligned}
+\rho_1
+&=
+-\frac{1}{D}\,
+\eta\gamma\cos\theta_2\sinc\theta_2,
+\\
+\rho_2
+&=
+\frac{1}{D}\,
+\eta
+\left(
+\alpha+\beta\sin^2\theta_2
+\right)
+\sinc\theta_2,
+\\
+\rho_3
+&=
+-
+\frac{1}{D}
+\Bigl[
+\delta
+\left(
+\mu_1
++
+\beta\dot\theta_2\sin2\theta_2
+\right)
+\\
+&\hspace{12mm}
++
+\tfrac{1}{2}
+\beta\gamma
+\dot\theta_1
+\cos\theta_2
+\sin2\theta_2
+\Bigr],
+\\
+\rho_4
+&=
+\frac{1}{D}
+\gamma
+\left(
+\delta\dot\theta_2\sin\theta_2
++
+\mu_2\cos\theta_2
+\right),
+\\
+\rho_5
+&=
+\frac{1}{D}
+\Bigl[
+\tfrac{1}{2}
+\beta
+\left(
+\alpha+\beta\sin^2\theta_2
+\right)
+\dot\theta_1
+\sin2\theta_2
+\\
+&\hspace{9mm}
++
+\gamma\cos\theta_2
+\left(
+\mu_1
++
+\beta\dot\theta_2\sin2\theta_2
+\right)
+\Bigr],
+\\
+\rho_6
+&=
+-
+\frac{1}{D}
+\Bigl[
+\left(
+\alpha+\beta\sin^2\theta_2
+\right)\mu_2
+\\
+&\hspace{12mm}
++
+\gamma^2
+\dot\theta_2
+\cos\theta_2
+\sin\theta_2
+\Bigr],
+\\
+\rho_7
+&=
+\frac{1}{D}\delta,
+\qquad \text{and }
+\rho_8
+=
+-\frac{1}{D}\gamma\cos\theta_2.
+\end{aligned}
+\end{equation}
+}
+{\color{purple}The terms $\rho_1$, $\rho_2$, $\rho_7$ and $\rho_8$ depend only on $\theta_2$ and are bounded by construction, whereas $\rho_3$ to $\rho_6$ grow linearly with the joint velocities. To guarantee a compact scheduling set $\mathcal{P}$ (cf. Sec.~\ref{subsec:generic_qlpv_embedding}) for any measured or predicted state, the velocities entering $f_\rho(\cdot)$ are saturated, i.e. $\dot\theta_i$ is replaced by $\sat(\dot\theta_i,\overline{\dot\theta})$ in \eqref{eq:discrete_scheduling_components}, with $\overline{\dot\theta}=25$~rad/s, which is the arm velocity limit of the stepper drive (Sec.~\ref{subsec:stepper_mapping}). Within the admissible region $\vert\dot\theta_i\vert\leq\overline{\dot\theta}$, the embedding remains exact.}
+
+{\color{red}With these scheduling parameters, $A_c$ and $B_c$ become affine in $\rho$:
+\begin{equation}
+\nonumber
+\left(A_c(\rho),B_c(\rho)\right):=
+\left[\begin{array}{cccc|c}
+0 & 0 & 1 & 0 & 0\\
+0 & 0 & 0 & 1 & 0 \\
+0 & \rho_1 & \rho_3 & \rho_4 & \rho_7 \\
+0 & \rho_2 & \rho_5 & \rho_6 & \rho_8
+\end{array}\right] \text{.}
+\end{equation}
+Then, we retrieve the qLPV discrete-time model from Eq.~\eqref{eq:generic_qlpv_model} through an exact zero-order hold (ZOH) discretisation {\color{purple}over each prediction stage $j$, of length $h_j$}, i.e. holding $u$ constant over each {\color{purple}stage} {\color{red}and taking $\rho$ as the average of its values at the beginning and at the end of the {\color{purple}stage}}:
+\begin{equation}
+\label{eq:zoh_discretisation}
+\begin{bmatrix}
+A_j(\rho) & B_j(\rho)\\
+0 & 1
+\end{bmatrix}
+:=
+\exp\!\left({\color{purple}h_j}
+\begin{bmatrix}
+A_c(\rho) & B_c(\rho)\\
+0 & 0
+\end{bmatrix}\right).
+\end{equation}
+{\color{purple}For a uniform grid, $h_j=T_s=20$~ms for all $j$. The embedded implementation also allows a non-uniform grid, in which $h_j$ grows linearly along the horizon so that few stages cover a long prediction window; this is detailed in Sec.~\ref{sec:experimental_results}.} We note that, although $A_c(\rho)$ and $B_c(\rho)$ are affine in $\rho$, the resulting discrete-time matrices $A(\rho)$ and $B(\rho)$ are not. This does not affect the NMPC formulation: once $\widehat{P}_k$ is given, each stage matrix in \eqref{eq:qlpv_nmpc_optimization} is evaluated numerically through \eqref{eq:zoh_discretisation}, and the sampled problem remains a QP.}
+Since all state variables are assumed to be measurable, we consider the states as the outputs, i.e. $y(k)=x(k)$.
+
+\subsection{Our experimental setup}
+\textcolor{red}{Bruno}
+
+{\color{purple}
+\subsection{Stepper-motor actuation and virtual-torque mapping}
+\label{subsec:stepper_mapping}
+The arm of the low-cost platform is driven directly by a stepper motor ($200$ steps/rev with $1/16$ microstepping, i.e. $3200$ microsteps per revolution, about $1.96$~mrad per microstep), instead of a torque-controlled DC motor. A stepper motor driven in open loop does not impose a torque: as long as no steps are lost, the arm follows the commanded motion, and its angle $\theta_1$ is known from the step count. We therefore take the arm acceleration $a(t):=\ddot\theta_1(t)$ as the physical input of the plant. It is realised by a $1$~kHz loop that integrates $a(t)$ into the step-pulse rate and saturates $\vert\dot\theta_1\vert\leq25$~rad/s and $\vert a\vert\leq a_{\max}=300$~rad/s$^2$.
+
+With $\ddot\theta_1$ imposed, the first row of \eqref{eq:continuous_robotic_structure}, which carries the motor and arm parameters, is no longer needed to describe the plant: the motor delivers whatever torque is required to follow the commanded motion. Only the second row remains,
+\begin{equation}
+\label{eq:pendulum_acc}
+\delta\ddot\theta_2
+=
+\eta\sin\theta_2
++
+\tfrac{1}{2}\beta\dot\theta_1^2\sin2\theta_2
+-
+\mu_2\dot\theta_2
+-
+\gamma\cos\theta_2\,a,
+\end{equation}
+which is the acceleration-input form of the rotary pendulum commonly used for swing-up design \cite{astrom2000swinging,fantoni2002nonlinear}. Equation \eqref{eq:pendulum_acc} is exactly the system obtained from \eqref{eq:continuous_robotic_structure} by collocated partial feedback linearisation \cite{spong1994partial}: there, the torque is computed from the inverse dynamics so that $\ddot\theta_1$ equals a new input; here, the stepper motor and its driver realise this inner loop in hardware.
+
+Instead of deriving a second qLPV embedding for \eqref{eq:pendulum_acc}, we keep the torque-input qLPV model of the previous section in the NMPC and invert the mapping. At each sample, the NMPC computes a virtual torque $u(k)$, and the commanded acceleration is obtained from the first row of the same model:
+\begin{equation}
+\label{eq:acc_map}
+\begin{aligned}
+a(k)
+&=
+\Bigl[M^{-1}(q)\bigl(bu-(N(q,\dot q)+F)\dot q-d(q)\bigr)\Bigr]_1
+\\
+&=
+\rho_1\theta_2+\rho_3\dot\theta_1+\rho_4\dot\theta_2+\rho_7u(k),
+\end{aligned}
+\end{equation}
+evaluated at the current state, with the same scheduling parameters $\rho(k)$ already computed for the NMPC. The cost of this mapping is therefore negligible. Substituting \eqref{eq:acc_map} into \eqref{eq:pendulum_acc} recovers exactly the second row of \eqref{eq:continuous_robotic_structure}, so the closed loop seen by the NMPC is that of the torque model with a \emph{virtual} arm of inertia $I_1$ and friction $\mu_1$.
+
+As a consequence, $I_1$ and $\mu_1$ are no longer physical quantities but design parameters: they set how much arm acceleration a unit of virtual torque produces (near rest, $\ddot\theta_1\approx u/\alpha$; with $I_1=5\times10^{-3}$~kg\,m$^2$, $1/\alpha\approx197$~rad\,s$^{-2}$ per N\,m), and hence scale the input weight and the input bounds of the NMPC. Only $L_1$, $m_2$, $l_2$, $I_2$ and $\mu_2$ must be identified (Sec.~\ref{subsec:identification}). This compensation relies on the motor not losing steps, since $\theta_1$ is not measured independently; this is why the commanded acceleration is saturated at $a_{\max}$ before being sent to the drive.
+% TODO (Alison): o ini usa |u| <= 2,5 (a virtual até ~490 rad/s²) e o firmware corta em 300; a Sec. de simulação
+% fala em |u| <= 0,6. Decidir qual configuração vai no artigo e deixar |u|max <= alpha*a_max (~1,5) se for o caso.
+}
+
+\subsection{\textcolor{red}{Parameter's identification}}
+\label{subsec:identification}
+{
+\color{red}
+Once the Furuta pendulum is built, we obtained its parameters for modelling completion. {\color{purple}Since the arm motion is imposed by the stepper motor, only the pendulum-side parameters need to be identified.} The pendulum parameters were identified through a combination of direct measurements and dynamical experiments. First, the rotary-arm length $L_1$ {\color{purple}(from the motor shaft to the mid-plane of the pendulum link)} and the pendulum mass $m_2$ were directly measured, yielding $L_1 = {\color{purple}0.073}$~m and $m_2 = {\color{purple}13.3\times10^{-3}}$~kg. {\color{purple}The pendulum shaft has its centre of mass on the $\theta_2$ axis, so it does not contribute to $m_2l_2$, and its axial inertia (about $2\times10^{-7}$~kg\,m$^2$) is neglected.}
+
+Subsequently, to determine the exact location of the pendulum's centre of mass, a static balance test was performed. By balancing the pendulum link on a narrow support, the centre of mass was precisely located, allowing us to measure the distance from the pendulum joint to this point, resulting in $l_2 = {\color{purple}0.084}$~m.
+
+Finally, the dynamical parameters (specifically the pendulum's moment of inertia $I_2$ and the viscous friction coefficient $\mu_2$ at the joint) were estimated through a free-swinging response test. The pendulum was released from a non-zero initial angle while keeping the rotary arm fixed. {\color{purple}For small oscillations around the downward position, \eqref{eq:pendulum_acc} with $a=0$ gives the natural frequency $\omega_n=\sqrt{\eta/\delta}$, hence $I_2=m_2gl_2/\omega_n^2-m_2l_2^2$. The measured period of $0.678$~s ($\omega_n=9.29$~rad/s) yields $I_2 = 3.30\times10^{-5}~\mathrm{kg\cdot m^2}$. The decay of the oscillation gives a damping ratio $\zeta\approx0.078$, i.e. an equivalent viscous coefficient $\mu_2=2\zeta\omega_n\delta\approx1.85\times10^{-4}~\mathrm{N\cdot m\cdot s/rad}$. However, the amplitude decays almost linearly (about $0.075$~rad per half cycle), which indicates that the pivot friction is mainly dry (Coulomb), with $T_c\approx4\times10^{-4}$~N\,m. Since the model only has viscous friction, $\mu_2$ is an equivalent value; the NMPC uses $\mu_2=3.0\times10^{-4}~\mathrm{N\cdot m\cdot s/rad}$, chosen in simulation against a plant with dry friction. The arm parameters are not identified: they define the virtual arm of Sec.~\ref{subsec:stepper_mapping}, with $I_1 = 5\times10^{-3}~\mathrm{kg\cdot m^2}$ and $\mu_1 = 10^{-3}~\mathrm{N\cdot m\cdot s/rad}$.}
+}
+
+Next, we employ numerical simulation to evaluate the performance of this system under qLPV NMPC control using \texttt{CHRONOS} and the different scheduling estimation algorithms.
