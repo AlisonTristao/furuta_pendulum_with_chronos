@@ -31,7 +31,8 @@ PLANTA = {"sim.tc2": "0", "sim.inclinacao": "0", "inclinacao.seno": "0", "inclin
           "ensaio.banda_th2": "0"}
 SOLVERS = {
     "CHRONOS (C)": ("sim.exe", ["mpc.solver=chronos"]),
-    "acados":      ("sim_acados_N40.exe", ["mpc.solver=acados"]),
+    # acados_lm 10: com o LM de 1 do furuta.ini o QP do HPIPM falha (MINSTEP) e o sim aborta em 6/16; com 10, 16/16
+    "acados":      ("sim_acados_N40.exe", ["mpc.solver=acados", "mpc.acados_lm=10"]),
 }
 
 
