@@ -23,6 +23,8 @@ CUSTO = {
     "mpc.Np": "40", "mpc.horizonte": "0.8", "mpc.Q": "10,100,10,1", "mpc.Rdu": "750",
     "mpc.peso_exp": "0", "mpc.a_max": "300", "mpc.tau_max": "0",
 }
+# Planta: sem o atrito seco do pêndulo (tc2), que o MPC não modela e só fazia o braço oscilar mais (0,30 -> 0,21 rad)
+PLANTA = {"sim.tc2": "0"}
 SOLVERS = {
     "CHRONOS (C)": ("sim.exe", ["mpc.solver=chronos"]),
     "acados":      ("sim_acados_N40.exe", ["mpc.solver=acados"]),
@@ -32,7 +34,7 @@ SOLVERS = {
 def roda(exe, extra, semente, dur, tmp):
     csv = os.path.join(tmp, f"{exe[:-4]}_{semente}.csv")
     args = [os.path.join(AQUI, exe), INI, csv, f"ensaio.duracao={dur}", f"sim.semente={semente}"]
-    args += [f"{k}={v}" for k, v in CUSTO.items()] + extra
+    args += [f"{k}={v}" for k, v in {**CUSTO, **PLANTA}.items()] + extra
     out = subprocess.run(args, cwd=AQUI, capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
     m = re.search(r"t_calc: médio ([\d.]+) ms, máx ([\d.]+) ms", out)
     M = G.metricas(G.le(csv)) if os.path.exists(csv) else None
