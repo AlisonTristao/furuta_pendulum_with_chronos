@@ -7,9 +7,9 @@
 
 static void padroes(config *c)
 {
-    /* pêndulo real com o suporte novo, efetivos da regressão (regressao.py, 12/11/2026); I1 e mu1 = braço virtual
-     * do artigo. O pêndulo do artigo (ICIT 27) está em artigo.ini. */
-    c->f = (fisico){.m2 = 0.01410, .L1 = 0.0791, .l2 = 0.1078, .I1 = 0.005, .I2 = 1.9036e-05,
+    /* pêndulo real com as peças novas (01/12/2026): L1, m2, l2 medidos, I2 estimado (ver furuta.ini); I1 e mu1 =
+     * braço virtual do artigo. O pêndulo do artigo (ICIT 27) está em artigo.ini. */
+    c->f = (fisico){.m2 = 0.0133, .L1 = 0.073, .l2 = 0.084, .I1 = 0.005, .I2 = 2.76e-05,
                     .mu1 = 0.001, .mu2 = 1.4094e-04, .g = 9.81};
     c->mpc = mpc_config_artigo();
     ensaio e = {0};
