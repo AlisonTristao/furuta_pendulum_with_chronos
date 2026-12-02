@@ -87,15 +87,31 @@ fig.legend(*ax[0].get_legend_handles_labels(), loc='upper center', ncol=4, frame
 fig.tight_layout(rect=(0, 0, 1, 0.95 if args.coluna else 0.97))
 salva(fig, 'compara_fig2')
 
-# ---- Fig. 3: tempo de cálculo por passo, mesma semente
-fig, a = plt.subplots(1, 1, figsize=TAM['fig3'])
-for d, (rot, _), c in zip(D, SOLVERS, CORES):
+# ---- Fig. 3: tempo de cálculo e iterações por passo. As sementes da fig2 são rodadas de novo, uma por vez: no
+# compara.py elas rodam em paralelo e disputam a CPU, o que infla o t_c
+import compara as CMP  # noqa: E402
+SOLV_CMP = list(CMP.SOLVERS.values())
+D3 = []
+for (exe, extra), k in zip(SOLV_CMP, SEM):
+    CMP.roda(exe, extra, k, 15, CSV + '_serial') if os.path.isdir(CSV + '_serial') else (os.makedirs(CSV + '_serial'), CMP.roda(exe, extra, k, 15, CSV + '_serial'))
+    D3.append(G.le(os.path.join(CSV + '_serial', f'{exe[:-4]}_{k}.csv')))
+fig, ax = plt.subplots(3, 1, figsize=(TAM['fig3'][0], TAM['fig3'][1] * 2.4), sharex=True)
+for d, (rot, _), c in zip(D3, SOLVERS, CORES):
     s = d['t'] <= args.t1
-    a.semilogy(d['t'][s], d['t_calc_ms'][s], color=c, lw=LW_U * E, label=rot)
-a.axhline(1e3 * TS, color='0.5', ls='--', lw=1 * E, label='Ts')
-a.set_title('Computation time'); a.set_ylabel('t_c [ms]'); a.set_xlabel('Time [s]'); a.set_xlim(0, args.t1)
-fig.legend(*a.get_legend_handles_labels(), loc='upper center', ncol=3, frameon=False)
-fig.tight_layout(rect=(0, 0, 1, 0.88 if args.coluna else 0.9))
+    ax[0].semilogy(d['t'][s], d['t_calc_ms'][s], color=c, lw=LW_U * E, label=rot)
+    ax[1].step(d['t'][s], d['n_qp'][s], where='post', color=c, lw=LW_U * E)
+    ax[2].step(d['t'][s], d['n_it'][s], where='post', color=c, lw=LW_U * E)
+    print(f"{rot}: t_c médio {d['t_calc_ms'].mean():.2f} ms, máx {d['t_calc_ms'].max():.2f} ms, acima de Ts "
+          f"{100 * (d['t_calc_ms'] > 1e3 * TS).mean():.1f}% | iterações externas méd {d['n_qp'].mean():.2f} | "
+          f"internas méd {d['n_it'].mean():.1f}, máx {d['n_it'].max():.0f}")
+ax[0].axhline(1e3 * TS, color='0.5', ls='--', lw=1 * E, label='Ts')
+ax[0].set_title('(a) Computation time'); ax[0].set_ylabel('t_c [ms]')
+ax[1].set_title('(b) Outer iterations per sample (CHRONOS: ρ loop, acados: SQP)'); ax[1].set_ylabel('iterations')
+ax[2].set_title('(c) Inner iterations per sample (CHRONOS: interior point, acados: HPIPM)'); ax[2].set_ylabel('iterations')
+ax[1].set_ylim(0, max(d['n_qp'].max() for d in D3) + 0.5)
+ax[2].set_xlim(0, args.t1); ax[2].set_xlabel('Time [s]')
+fig.legend(*ax[0].get_legend_handles_labels(), loc='upper center', ncol=3, frameon=False)
+fig.tight_layout(rect=(0, 0, 1, 0.95 if args.coluna else 0.96))
 salva(fig, 'compara_fig3')
 
 # ---- Fig. 4: tempo de swing-up por semente (1º trecho de >= 1 s com |θ2| < 0,35 rad)
