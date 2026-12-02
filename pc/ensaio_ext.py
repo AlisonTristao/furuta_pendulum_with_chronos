@@ -61,6 +61,8 @@ def main():
 
     temp_ini = temperatura()   # antes do homing: o READY dura só 10 s (o driver desliga)
     if a.duracao is not None:
+        # ini -reset antes: a placa guarda todo ini -set da sessão para o -ext_cfg, e um por ensaio estoura a lista
+        pede("ini -reset")
         print(pede(f"ini -set ensaio.duracao={a.duracao:g}").strip().splitlines()[0])
     if not a.sem_home:
         print(pede("furuta -home").strip().splitlines()[0])
