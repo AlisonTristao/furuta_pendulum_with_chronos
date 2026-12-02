@@ -599,7 +599,7 @@ for the determinant $D:=\delta
 \end{aligned}
 \end{equation}
 }
-{\color{purple}The terms $\rho_1$, $\rho_2$, $\rho_7$ and $\rho_8$ depend only on $\theta_2$ and are bounded by construction, whereas $\rho_3$ to $\rho_6$ grow linearly with the joint velocities. To guarantee a compact scheduling set $\mathcal{P}$ (cf. Sec.~\ref{subsec:generic_qlpv_embedding}) for any measured or predicted state, the velocities entering $f_\rho(\cdot)$ are saturated, i.e. $\dot\theta_i$ is replaced by $\sat(\dot\theta_i,\overline{\dot\theta})$ in \eqref{eq:discrete_scheduling_components}, with $\overline{\dot\theta}=25$~rad/s, which is the arm velocity limit of the stepper drive (Sec.~\ref{subsec:stepper_mapping}). Within the admissible region $\vert\dot\theta_i\vert\leq\overline{\dot\theta}$, the embedding remains exact.}
+{\color{purple}The terms $\rho_1$, $\rho_2$, $\rho_7$ and $\rho_8$ depend only on $\theta_2$ and are bounded by construction, whereas $\rho_3$ to $\rho_6$ grow linearly with the joint velocities. To guarantee a compact scheduling set $\mathcal{P}$ (cf. Sec.~\ref{subsec:generic_qlpv_embedding}) for any measured or predicted state, the velocities entering $f_\rho(\cdot)$ are saturated, i.e. $\dot\theta_i$ is replaced by $\sat(\dot\theta_i,\overline{\dot\theta})$ in \eqref{eq:discrete_scheduling_components}, with $\overline{\dot\theta}=25$~rad/s. Within the admissible region $\vert\dot\theta_i\vert\leq\overline{\dot\theta}$, the embedding remains exact.}
 
 {\color{red}With these scheduling parameters, $A_c$ and $B_c$ become affine in $\rho$:
 \begin{equation}
@@ -612,21 +612,21 @@ for the determinant $D:=\delta
 0 & \rho_2 & \rho_5 & \rho_6 & \rho_8
 \end{array}\right] \text{.}
 \end{equation}
-Then, we retrieve the qLPV discrete-time model from Eq.~\eqref{eq:generic_qlpv_model} through an exact zero-order hold (ZOH) discretisation {\color{purple}over each prediction stage $j$, of length $h_j$}, i.e. holding $u$ constant over each {\color{purple}stage} {\color{red}and taking $\rho$ as the average of its values at the beginning and at the end of the {\color{purple}stage}}:
+Then, we retrieve the qLPV discrete-time model from Eq.~\eqref{eq:generic_qlpv_model} through an exact zero-order hold (ZOH) discretisation for $T_s = 20$~ms, i.e. holding $u$ constant over each sampling period {\color{red}and taking $\rho$ as the average of its values at the beginning and at the end of the period}:
 \begin{equation}
 \label{eq:zoh_discretisation}
 \begin{bmatrix}
-A_j(\rho) & B_j(\rho)\\
+A(\rho) & B(\rho)\\
 0 & 1
 \end{bmatrix}
 :=
-\exp\!\left({\color{purple}h_j}
+\exp\!\left(T_s
 \begin{bmatrix}
 A_c(\rho) & B_c(\rho)\\
 0 & 0
 \end{bmatrix}\right).
 \end{equation}
-{\color{purple}For a uniform grid, $h_j=T_s=20$~ms for all $j$. The embedded implementation also allows a non-uniform grid, in which $h_j$ grows linearly along the horizon so that few stages cover a long prediction window; this is detailed in Sec.~\ref{sec:experimental_results}.} We note that, although $A_c(\rho)$ and $B_c(\rho)$ are affine in $\rho$, the resulting discrete-time matrices $A(\rho)$ and $B(\rho)$ are not. This does not affect the NMPC formulation: once $\widehat{P}_k$ is given, each stage matrix in \eqref{eq:qlpv_nmpc_optimization} is evaluated numerically through \eqref{eq:zoh_discretisation}, and the sampled problem remains a QP.}
+We note that, although $A_c(\rho)$ and $B_c(\rho)$ are affine in $\rho$, the resulting discrete-time matrices $A(\rho)$ and $B(\rho)$ are not. This does not affect the NMPC formulation: once $\widehat{P}_k$ is given, each stage matrix in \eqref{eq:qlpv_nmpc_optimization} is evaluated numerically through \eqref{eq:zoh_discretisation}, and the sampled problem remains a QP.}
 Since all state variables are assumed to be measurable, we consider the states as the outputs, i.e. $y(k)=x(k)$.
 
 \subsection{Our experimental setup}
@@ -635,7 +635,7 @@ Since all state variables are assumed to be measurable, we consider the states a
 {\color{purple}
 \subsection{Stepper-motor actuation and virtual-torque mapping}
 \label{subsec:stepper_mapping}
-The arm of the low-cost platform is driven directly by a stepper motor ($200$ steps/rev with $1/16$ microstepping, i.e. $3200$ microsteps per revolution, about $1.96$~mrad per microstep), instead of a torque-controlled DC motor. A stepper motor driven in open loop does not impose a torque: as long as no steps are lost, the arm follows the commanded motion, and its angle $\theta_1$ is known from the step count. We therefore take the arm acceleration $a(t):=\ddot\theta_1(t)$ as the physical input of the plant. It is realised by a $1$~kHz loop that integrates $a(t)$ into the step-pulse rate and saturates $\vert\dot\theta_1\vert\leq25$~rad/s and $\vert a\vert\leq a_{\max}=300$~rad/s$^2$.
+The arm of the low-cost platform is driven directly by a stepper motor, instead of a torque-controlled DC motor. A stepper motor driven in open loop does not impose a torque: as long as no steps are lost, the arm follows the commanded motion, and its angle $\theta_1$ is known from the step count. We therefore take the arm acceleration $a(t):=\ddot\theta_1(t)$ as the physical input of the plant.
 
 With $\ddot\theta_1$ imposed, the first row of \eqref{eq:continuous_robotic_structure}, which carries the motor and arm parameters, is no longer needed to describe the plant: the motor delivers whatever torque is required to follow the commanded motion. Only the second row remains,
 \begin{equation}
@@ -666,9 +666,7 @@ a(k)
 \end{equation}
 evaluated at the current state, with the same scheduling parameters $\rho(k)$ already computed for the NMPC. The cost of this mapping is therefore negligible. Substituting \eqref{eq:acc_map} into \eqref{eq:pendulum_acc} recovers exactly the second row of \eqref{eq:continuous_robotic_structure}, so the closed loop seen by the NMPC is that of the torque model with a \emph{virtual} arm of inertia $I_1$ and friction $\mu_1$.
 
-As a consequence, $I_1$ and $\mu_1$ are no longer physical quantities but design parameters: they set how much arm acceleration a unit of virtual torque produces (near rest, $\ddot\theta_1\approx u/\alpha$; with $I_1=5\times10^{-3}$~kg\,m$^2$, $1/\alpha\approx197$~rad\,s$^{-2}$ per N\,m), and hence scale the input weight and the input bounds of the NMPC. Only $L_1$, $m_2$, $l_2$, $I_2$ and $\mu_2$ must be identified (Sec.~\ref{subsec:identification}). This compensation relies on the motor not losing steps, since $\theta_1$ is not measured independently; this is why the commanded acceleration is saturated at $a_{\max}$ before being sent to the drive.
-% TODO (Alison): o ini usa |u| <= 2,5 (a virtual até ~490 rad/s²) e o firmware corta em 300; a Sec. de simulação
-% fala em |u| <= 0,6. Decidir qual configuração vai no artigo e deixar |u|max <= alpha*a_max (~1,5) se for o caso.
+As a consequence, $I_1$ and $\mu_1$ are no longer physical quantities but design parameters: they set how much arm acceleration a unit of virtual torque produces (near rest, $\ddot\theta_1\approx u/\alpha$; with $I_1=5\times10^{-3}$~kg\,m$^2$, $1/\alpha\approx197$~rad\,s$^{-2}$ per N\,m), and hence scale the input weight and the input bounds of the NMPC. Only $L_1$, $m_2$, $l_2$, $I_2$ and $\mu_2$ must be identified (Sec.~\ref{subsec:identification}). This mapping assumes that the motor does not lose steps, i.e. that the arm follows the commanded acceleration.
 }
 
 \subsection{\textcolor{red}{Parameter's identification}}
@@ -679,7 +677,7 @@ Once the Furuta pendulum is built, we obtained its parameters for modelling comp
 
 Subsequently, to determine the exact location of the pendulum's centre of mass, a static balance test was performed. By balancing the pendulum link on a narrow support, the centre of mass was precisely located, allowing us to measure the distance from the pendulum joint to this point, resulting in $l_2 = {\color{purple}0.084}$~m.
 
-Finally, the dynamical parameters (specifically the pendulum's moment of inertia $I_2$ and the viscous friction coefficient $\mu_2$ at the joint) were estimated through a free-swinging response test. The pendulum was released from a non-zero initial angle while keeping the rotary arm fixed. {\color{purple}For small oscillations around the downward position, \eqref{eq:pendulum_acc} with $a=0$ gives the natural frequency $\omega_n=\sqrt{\eta/\delta}$, hence $I_2=m_2gl_2/\omega_n^2-m_2l_2^2$. The measured period of $0.678$~s ($\omega_n=9.29$~rad/s) yields $I_2 = 3.30\times10^{-5}~\mathrm{kg\cdot m^2}$. The decay of the oscillation gives a damping ratio $\zeta\approx0.078$, i.e. an equivalent viscous coefficient $\mu_2=2\zeta\omega_n\delta\approx1.85\times10^{-4}~\mathrm{N\cdot m\cdot s/rad}$. However, the amplitude decays almost linearly (about $0.075$~rad per half cycle), which indicates that the pivot friction is mainly dry (Coulomb), with $T_c\approx4\times10^{-4}$~N\,m. Since the model only has viscous friction, $\mu_2$ is an equivalent value; the NMPC uses $\mu_2=3.0\times10^{-4}~\mathrm{N\cdot m\cdot s/rad}$, chosen in simulation against a plant with dry friction. The arm parameters are not identified: they define the virtual arm of Sec.~\ref{subsec:stepper_mapping}, with $I_1 = 5\times10^{-3}~\mathrm{kg\cdot m^2}$ and $\mu_1 = 10^{-3}~\mathrm{N\cdot m\cdot s/rad}$.}
+Finally, the dynamical parameters (specifically the pendulum's moment of inertia $I_2$ and the viscous friction coefficient $\mu_2$ at the joint) were estimated through a free-swinging response test. The pendulum was released from a non-zero initial angle while keeping the rotary arm fixed. {\color{purple}For small oscillations around the downward position, \eqref{eq:pendulum_acc} with $a=0$ gives the natural frequency $\omega_n=\sqrt{\eta/\delta}$, hence $I_2=m_2gl_2/\omega_n^2-m_2l_2^2$. The measured period of $0.678$~s ($\omega_n=9.29$~rad/s) yields $I_2 = 3.30\times10^{-5}~\mathrm{kg\cdot m^2}$. The decay of the oscillation gives a damping ratio $\zeta\approx0.078$, i.e. an equivalent viscous coefficient $\mu_2=2\zeta\omega_n\delta\approx1.85\times10^{-4}~\mathrm{N\cdot m\cdot s/rad}$. However, the amplitude decays almost linearly (about $0.075$~rad per half cycle), which indicates that the pivot friction is mainly dry (Coulomb), with $T_c\approx4\times10^{-4}$~N\,m. Since the model only has viscous friction, $\mu_2$ is an equivalent value. The arm parameters are not identified: they define the virtual arm of Sec.~\ref{subsec:stepper_mapping}, with $I_1 = 5\times10^{-3}~\mathrm{kg\cdot m^2}$ and $\mu_1 = 10^{-3}~\mathrm{N\cdot m\cdot s/rad}$.}
 }
 
 Next, we employ numerical simulation to evaluate the performance of this system under qLPV NMPC control using \texttt{CHRONOS} and the different scheduling estimation algorithms.
