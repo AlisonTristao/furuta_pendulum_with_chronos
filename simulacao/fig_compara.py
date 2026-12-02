@@ -23,7 +23,7 @@ SOLVERS = [('CHRONOS', 'sim'), ('acados', 'sim_acados_N40')]
 U_LIM, TH1_LIM, TS = (-2.5, 2.5), (-1.46, 1.46), 0.02
 
 ap = argparse.ArgumentParser()
-ap.add_argument('--semente', type=int, default=1)
+ap.add_argument('--semente', default='1', help='número, ou "melhor": a de menor tempo de swing-up de cada solver')
 ap.add_argument('--t1', type=float, default=8.0)
 ap.add_argument('--coluna', action='store_true', help='uma coluna IEEE (3,5 pol), fonte 7 pt')
 args = ap.parse_args()
@@ -53,12 +53,23 @@ def salva(fig, nome):
 
 
 # ---- Fig. 2: uma semente, os dois solvers
-D = [G.le(os.path.join(CSV, f'{arq}_{args.semente}.csv')) for _, arq in SOLVERS]
+def melhor(arq):
+    best = (np.inf, None)
+    for f in glob.glob(os.path.join(CSV, f'{arq}_[0-9]*.csv')):
+        M = G.metricas(G.le(f))
+        if M and not np.isnan(M['captura']) and M['captura'] < best[0]:
+            best = (M['captura'], int(re.search(r'_(\d+)\.csv$', f).group(1)))
+    return best[1]
+
+
+SEM = [melhor(arq) if args.semente == 'melhor' else int(args.semente) for _, arq in SOLVERS]
+D = [G.le(os.path.join(CSV, f'{arq}_{k}.csv')) for (_, arq), k in zip(SOLVERS, SEM)]
+print('sementes da fig2:', dict(zip([r for r, _ in SOLVERS], SEM)))
 fig, ax = plt.subplots(3, 1, figsize=TAM['fig2'], sharex=True)
 for d, (rot, _), c in zip(D, SOLVERS, CORES):
     s = d['t'] <= args.t1
     th2 = np.unwrap(d['theta2'][s]); th2 -= 2 * np.pi * np.round(th2[-1] / (2 * np.pi))   # 0 no topo no fim
-    ax[0].plot(d['t'][s], d['theta1'][s], color=c, lw=LW_X * E, label=rot)
+    ax[0].plot(d['t'][s], d['theta1'][s], color=c, lw=LW_X * E, label=rot if args.semente != 'melhor' else f'{rot} (best seed)')
     ax[1].plot(d['t'][s], th2, color=c, lw=LW_X * E)
     ax[2].step(d['t'][s], d['u'][s], where='post', color=c, lw=LW_U * E)
 ax[0].plot([0, args.t1], [0, 0], 'k:', lw=1.2 * E, label='Reference')
