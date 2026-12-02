@@ -31,6 +31,24 @@ def pede(texto, espera_ms=600, porta=5170):
             return re.sub(r"\x1b\[[0-9;]*m", "", r.get("output") or r.get("error") or "").replace("\r", "")
 
 
+def temperatura(porta=5170):
+    """Temperatura do driver [°C] (tópico temperatura, campo driver; NaN se não chegar)."""
+    try:
+        s = socket.create_connection(("127.0.0.1", porta), timeout=5)
+        f = s.makefile("rb")
+        f.readline()
+        s.sendall(b'{"id":1,"op":"subscribe","device":"furuta","topic":"temperatura","rate":2}\n')
+        fim = time.time() + 4
+        while time.time() < fim:
+            m = json.loads(f.readline())
+            if m.get("topic") == "temperatura":
+                s.close()
+                return float(m["v"]["driver"])
+    except Exception:
+        pass
+    return float("nan")
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
@@ -41,6 +59,7 @@ def main():
     ap.add_argument("pares", nargs="*", help="secao.chave=valor para o ext_ctl")
     a = ap.parse_intermixed_args()
 
+    temp_ini = temperatura()   # antes do homing: o READY dura só 10 s (o driver desliga)
     if a.duracao is not None:
         print(pede(f"ini -set ensaio.duracao={a.duracao:g}").strip().splitlines()[0])
     if not a.sem_home:
@@ -74,8 +93,10 @@ def main():
     dados = {k: np.array([float(r[k]) for r in linhas]) for k in linhas[0]}
     time.sleep(0.5)   # o resumo do firmware sai no fim do ensaio
     log = pede("furuta -status", 300)
+    temp_fim = temperatura()
     mat = dict(dados)
     mat.update(solver=a.solver, data=agora.isoformat(timespec="seconds"), pares=" ".join(a.pares),
+               temp_driver_ini=temp_ini, temp_driver_fim=temp_fim,
                duracao=a.duracao if a.duracao is not None else np.nan, saida_ext_ctl=saida, status_placa=log,
                colunas=list(linhas[0].keys()))
     os.makedirs(os.path.join(RAIZ, "ensaios"), exist_ok=True)
@@ -85,7 +106,8 @@ def main():
     th2 = dados["theta2_ctl"]
     topo = np.mean(np.abs(th2) < 0.15) * 100
     print(f"salvo {os.path.relpath(mat_path, RAIZ)}: {len(linhas)} amostras, {topo:.0f}% com |θ2| < 0,15 rad, "
-          f"atraso médio {np.nanmean(dados['atraso_ms'][1:]):.2f} ms (máx {np.nanmax(dados['atraso_ms'][1:]):.2f})")
+          f"atraso médio {np.nanmean(dados['atraso_ms'][1:]):.2f} ms (máx {np.nanmax(dados['atraso_ms'][1:]):.2f}), "
+          f"driver {temp_ini:.1f} -> {temp_fim:.1f} °C")
 
 
 if __name__ == "__main__":
