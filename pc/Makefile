@@ -17,8 +17,8 @@ HDRS   = *.h ../comum/*.h
 ACADOS  = ../firmware/extern/acados
 GERADO  = ../comum/acados/gerado
 AC_INC  = -DUSA_ACADOS -I$(ACADOS) -I$(ACADOS)/include -I$(ACADOS)/include/blasfeo/include \
-          -I$(ACADOS)/include/hpipm/include -I$(GERADO) -I$(GERADO)/furuta_model
-AC_SRC  = $(wildcard $(GERADO)/*.c $(GERADO)/furuta_model/*.c)
+          -I$(ACADOS)/include/hpipm/include -I$(GERADO) -I$(GERADO)/furuta_model -I$(GERADO)/furuta_constraints
+AC_SRC  = $(wildcard $(GERADO)/*.c $(GERADO)/furuta_model/*.c $(GERADO)/furuta_constraints/*.c)
 AC_LIB  = $(ACADOS)/lib/acados.lib $(ACADOS)/lib/hpipm.lib $(ACADOS)/lib/blasfeo.lib
 
 all: sim.exe sim_f.exe
@@ -36,6 +36,17 @@ ext_ctl.exe: ext_ctl.c $(NUCLEO) $(HDRS)
 
 ext_ctl_acados.exe: ext_ctl.c $(NUCLEO) $(AC_SRC) $(HDRS)
 	$(CC) $(CFLAGS) $(AC_INC) -o $@ ext_ctl.c $(NUCLEO) $(AC_SRC) $(AC_LIB) $(LDLIBS) -lws2_32
+
+# acados com outro N (gerado à parte para não mexer no do firmware):
+#   ../.venv/Scripts/python ../comum/acados/gera.py --N 40 --saida acados_N40
+#   mingw32-make ext_ctl_acados_N40.exe sim_acados_N40.exe
+ACN_INC = $(subst $(GERADO),acados_N$*,$(AC_INC))
+ACN_SRC = $(wildcard acados_N$*/*.c acados_N$*/furuta_model/*.c acados_N$*/furuta_constraints/*.c)
+.SECONDEXPANSION:
+ext_ctl_acados_N%.exe: ext_ctl.c $(NUCLEO) $(HDRS) $$(wildcard acados_N$$*/*.c)
+	$(CC) $(CFLAGS) $(ACN_INC) -o $@ ext_ctl.c $(NUCLEO) $(ACN_SRC) $(AC_LIB) $(LDLIBS) -lws2_32
+sim_acados_N%.exe: sim.c $(NUCLEO) $(HDRS) $$(wildcard acados_N$$*/*.c)
+	$(CC) $(CFLAGS) $(ACN_INC) -o $@ sim.c $(NUCLEO) $(ACN_SRC) $(AC_LIB) $(LDLIBS)
 
 # teste do furuta -excita na planta simulada (excita_sim.c)
 excita_sim.exe: excita_sim.c $(NUCLEO) $(HDRS)

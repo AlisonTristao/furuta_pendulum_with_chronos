@@ -7,10 +7,10 @@ set(GERADO ${CMAKE_CURRENT_LIST_DIR}/../../../comum/acados/gerado)
 if(NOT EXISTS ${ACADOS_DIR}/external/blasfeo/CMakeLists.txt)
     message(FATAL_ERROR "extern/acados sem o BLASFEO: rode  git submodule update --init --recursive firmware/extern/acados")
 endif()
-file(GLOB GER_SRC ${GERADO}/*.c ${GERADO}/furuta_model/*.c)
+file(GLOB GER_SRC ${GERADO}/*.c ${GERADO}/furuta_model/*.c ${GERADO}/furuta_constraints/*.c)
 
 idf_component_register(SRCS ${GER_SRC}
-                       INCLUDE_DIRS ${GERADO} ${GERADO}/furuta_model ${ACADOS_DIR} ${ACADOS_DIR}/interfaces
+                       INCLUDE_DIRS ${GERADO} ${GERADO}/furuta_model ${GERADO}/furuta_constraints ${ACADOS_DIR} ${ACADOS_DIR}/interfaces
                                     ${ACADOS_DIR}/external/blasfeo/include ${ACADOS_DIR}/external/hpipm/include)
 target_compile_options(${COMPONENT_LIB} PRIVATE -std=gnu11 -O3 -Wno-unused-variable -Wno-unused-parameter
                        -Wno-unused-but-set-variable -Wno-unused-function -Wno-error)

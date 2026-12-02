@@ -46,8 +46,8 @@
 #define FURUTA_NBU    1
 #define FURUTA_NSBX   3
 #define FURUTA_NSBU   0
-#define FURUTA_NSH    0
-#define FURUTA_NSH0   0
+#define FURUTA_NSH    1
+#define FURUTA_NSH0   1
 #define FURUTA_NSG    0
 #define FURUTA_NSPHI  0
 #define FURUTA_NSHN   0
@@ -55,8 +55,8 @@
 #define FURUTA_NSPHIN 0
 #define FURUTA_NSPHI0 0
 #define FURUTA_NSBXN  3
-#define FURUTA_NS     3
-#define FURUTA_NS0    0
+#define FURUTA_NS     4
+#define FURUTA_NS0    1
 #define FURUTA_NSN    3
 #define FURUTA_NG     1
 #define FURUTA_NBXN   3
@@ -65,9 +65,9 @@
 #define FURUTA_NY     5
 #define FURUTA_NYN    4
 #define FURUTA_N      6
-#define FURUTA_NH     0
+#define FURUTA_NH     1
 #define FURUTA_NHN    0
-#define FURUTA_NH0    0
+#define FURUTA_NH0    1
 #define FURUTA_NPHI0  0
 #define FURUTA_NPHI   0
 #define FURUTA_NPHIN  0
@@ -113,6 +113,16 @@ typedef struct furuta_solver_capsule
 
 
     // constraints
+    external_function_external_param_casadi *nl_constr_h_fun_jac;
+    external_function_external_param_casadi *nl_constr_h_fun;
+
+
+
+
+
+
+    external_function_external_param_casadi nl_constr_h_0_fun_jac;
+    external_function_external_param_casadi nl_constr_h_0_fun;
 
 
 

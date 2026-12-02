@@ -64,6 +64,8 @@ def modelo(nsub):
     m.name = NOME
     m.x, m.u, m.p = x, u, p
     m.disc_dyn_expr = ca.vertcat(xs, u)
+    # θ̈1 comandada no início do estágio (o modelo_acel_braco do CHRONOS): restrição |θ̈1| <= a_max (mpc.a_max)
+    m.con_h_expr_0 = m.con_h_expr = ode(x[:4], u, p)[2]
     return m
 
 
@@ -117,13 +119,24 @@ def main():
     k.C = np.array([[0, 0, 0, 0, -1.0]])   # Δu = u − u_ant
     k.D = np.array([[1.0]])
     k.lg, k.ug = np.array([-10.0]), np.array([10.0])
+    # |θ̈1| <= a_max, dura (estágios 0..N-1); o mpc_acados.c põe ±a_max (ou ±1e6 com mpc.a_max = 0)
+    k.lh_0 = k.lh = np.array([-300.0])
+    k.uh_0 = k.uh = np.array([300.0])
     ib = np.array([0, 2, 3])               # θ1, dθ1, dθ2 (θ2 sem limite: BIG no CHRONOS)
     lb, ub = np.array([-1.46, -25, -25.0]), np.array([1.46, 25, 25.0])
     k.idxbx, k.lbx, k.ubx, k.idxsbx = ib, lb, ub, np.arange(3)
     k.idxbx_e, k.lbx_e, k.ubx_e, k.idxsbx_e = ib, lb, ub, np.arange(3)
+    # |θ̈1| <= a_max suave (folga L1): dura, com x0 fixo e |Δu| duro, às vezes nenhum u cabe no estágio 0, o QP
+    # falha e o braço fica parado. Folgas por estágio, na ordem do acados: [θ1, dθ1, dθ2, θ̈1] (1..N-1), [θ̈1] (0),
+    # [θ1, dθ1, dθ2] (N); os pesos vêm do mpc_acados.c
+    k.idxsh = k.idxsh_0 = np.array([0])
     z = np.array([1e5, 1e3, 1e3])
-    c.zl = c.zu = c.zl_e = c.zu_e = z
-    c.Zl = c.Zu = c.Zl_e = c.Zu_e = np.zeros(3)
+    c.zl = c.zu = np.r_[z, 1e3]
+    c.Zl = c.Zu = np.zeros(4)
+    c.zl_0 = c.zu_0 = np.array([1e3])
+    c.Zl_0 = c.Zu_0 = np.zeros(1)
+    c.zl_e = c.zu_e = z
+    c.Zl_e = c.Zu_e = np.zeros(3)
 
     if os.path.isdir(a.saida):
         shutil.rmtree(a.saida)

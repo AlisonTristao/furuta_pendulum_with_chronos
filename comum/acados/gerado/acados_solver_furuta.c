@@ -43,6 +43,7 @@
 #include "furuta_model/furuta_model.h"
 
 
+#include "furuta_constraints/furuta_constraints.h"
 
 
 
@@ -347,6 +348,18 @@ void furuta_acados_create_setup_functions(furuta_solver_capsule* capsule)
     ext_fun_opts.external_workspace = true;
     if (N > 0)
     {
+        MAP_CASADI_FNC(nl_constr_h_0_fun_jac, furuta_constr_h_0_fun_jac_uxt_zt);
+        MAP_CASADI_FNC(nl_constr_h_0_fun, furuta_constr_h_0_fun);
+        // constraints.constr_type == "BGH" and dims.nh > 0
+        capsule->nl_constr_h_fun_jac = (external_function_external_param_casadi *) malloc(sizeof(external_function_external_param_casadi)*(N-1));
+        for (int i = 0; i < N-1; i++) {
+            MAP_CASADI_FNC(nl_constr_h_fun_jac[i], furuta_constr_h_fun_jac_uxt_zt);
+        }
+        capsule->nl_constr_h_fun = (external_function_external_param_casadi *) malloc(sizeof(external_function_external_param_casadi)*(N-1));
+        for (int i = 0; i < N-1; i++) {
+            MAP_CASADI_FNC(nl_constr_h_fun[i], furuta_constr_h_fun);
+        }
+    
 
 
 
@@ -549,6 +562,22 @@ void furuta_acados_create_setup_nlp_in_numerical_values(furuta_solver_capsule* c
 
 
 
+    // slacks initial
+    double* zlu0_mem = calloc(4*NS0, sizeof(double));
+    double* Zl_0 = zlu0_mem+NS0*0;
+    double* Zu_0 = zlu0_mem+NS0*1;
+    double* zl_0 = zlu0_mem+NS0*2;
+    double* zu_0 = zlu0_mem+NS0*3;
+
+    // change only the non-zero elements:
+    zl_0[0] = 1000;
+    zu_0[0] = 1000;
+
+    ocp_nlp_cost_model_set(nlp_config, nlp_dims, nlp_in, 0, "Zl", Zl_0);
+    ocp_nlp_cost_model_set(nlp_config, nlp_dims, nlp_in, 0, "Zu", Zu_0);
+    ocp_nlp_cost_model_set(nlp_config, nlp_dims, nlp_in, 0, "zl", zl_0);
+    ocp_nlp_cost_model_set(nlp_config, nlp_dims, nlp_in, 0, "zu", zu_0);
+    free(zlu0_mem);
     // slacks
     double* zlumem = calloc(4*NS, sizeof(double));
     double* Zl = zlumem+NS*0;
@@ -559,9 +588,11 @@ void furuta_acados_create_setup_nlp_in_numerical_values(furuta_solver_capsule* c
     zl[0] = 100000;
     zl[1] = 1000;
     zl[2] = 1000;
+    zl[3] = 1000;
     zu[0] = 100000;
     zu[1] = 1000;
     zu[2] = 1000;
+    zu[3] = 1000;
 
     for (int i = 1; i < N; i++)
     {
@@ -629,12 +660,34 @@ void furuta_acados_create_setup_nlp_in_numerical_values(furuta_solver_capsule* c
 
 
 
+    // set up nonlinear constraints for last stage
+    double* luh_0 = calloc(2*NH0, sizeof(double));
+    double* lh_0 = luh_0;
+    double* uh_0 = luh_0 + NH0;
+    lh_0[0] = -300;
+    uh_0[0] = 300;
+
+    ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, 0, "lh", lh_0);
+    ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, 0, "uh", uh_0);
+    free(luh_0);
 
 
 
 
 
 
+    // set up soft bounds for nonlinear constraints
+    int* idxsh_0 = malloc(NSH0 * sizeof(int));
+    idxsh_0[0] = 0;
+    double* lush_0 = calloc(2*NSH0, sizeof(double));
+    double* lsh_0 = lush_0;
+    double* ush_0 = lush_0 + NSH0;
+
+    ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, 0, "idxsh", idxsh_0);
+    ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, 0, "lsh", lsh_0);
+    ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, 0, "ush", ush_0);
+    free(idxsh_0);
+    free(lush_0);
 
 
 
@@ -710,6 +763,19 @@ void furuta_acados_create_setup_nlp_in_numerical_values(furuta_solver_capsule* c
     free(lubx);
 
 
+    // set up nonlinear constraints for stage 1 to N-1
+    double* luh = calloc(2*NH, sizeof(double));
+    double* lh = luh;
+    double* uh = luh + NH;
+    lh[0] = -300;
+    uh[0] = 300;
+
+    for (int i = 1; i < N; i++)
+    {
+        ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, i, "lh", lh);
+        ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, i, "uh", uh);
+    }
+    free(luh);
 
 
 
@@ -741,6 +807,21 @@ void furuta_acados_create_setup_nlp_in_numerical_values(furuta_solver_capsule* c
     free(lusbx);
 
 
+    // set up soft bounds for nonlinear constraints
+    int* idxsh = malloc(NSH * sizeof(int));
+    idxsh[0] = 0;
+    double* lush = calloc(2*NSH, sizeof(double));
+    double* lsh = lush;
+    double* ush = lush + NSH;
+
+    for (int i = 1; i < N; i++)
+    {
+        ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, i, "idxsh", idxsh);
+        ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, i, "lsh", lsh);
+        ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, i, "ush", ush);
+    }
+    free(idxsh);
+    free(lush);
 
 
 
@@ -838,8 +919,27 @@ void furuta_acados_create_setup_nlp_in(furuta_solver_capsule* capsule, const int
 
     // bounds for initial stage
 
+    // set up nonlinear constraints for initial stage
+    ocp_nlp_constraints_model_set_external_param_fun(nlp_config, nlp_dims, nlp_in, 0, "nl_constr_h_fun_jac", &capsule->nl_constr_h_0_fun_jac);
+    ocp_nlp_constraints_model_set_external_param_fun(nlp_config, nlp_dims, nlp_in, 0, "nl_constr_h_fun", &capsule->nl_constr_h_0_fun);
+    
+    
+    
+    
 
 
+    // set up nonlinear constraints for stage 1 to N-1
+    for (int i = 1; i < N; i++)
+    {
+        ocp_nlp_constraints_model_set_external_param_fun(nlp_config, nlp_dims, nlp_in, i, "nl_constr_h_fun_jac",
+                                      &capsule->nl_constr_h_fun_jac[i-1]);
+        ocp_nlp_constraints_model_set_external_param_fun(nlp_config, nlp_dims, nlp_in, i, "nl_constr_h_fun",
+                                      &capsule->nl_constr_h_fun[i-1]);
+        
+        
+      
+        
+    }
 
 
 
@@ -1277,6 +1377,15 @@ int furuta_acados_free(furuta_solver_capsule* capsule)
     // cost
 
     // constraints
+    for (int i = 0; i < N-1; i++)
+    {
+        external_function_external_param_casadi_free(&capsule->nl_constr_h_fun_jac[i]);
+        external_function_external_param_casadi_free(&capsule->nl_constr_h_fun[i]);
+    }
+    free(capsule->nl_constr_h_fun_jac);
+    free(capsule->nl_constr_h_fun);
+    external_function_external_param_casadi_free(&capsule->nl_constr_h_0_fun_jac);
+    external_function_external_param_casadi_free(&capsule->nl_constr_h_0_fun);
 
 
 

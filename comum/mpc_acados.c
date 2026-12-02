@@ -16,6 +16,7 @@
 #define NX FURUTA_NX   /* 5: θ1, θ2, dθ1, dθ2, u_ant */
 #define NY FURUTA_NY   /* 5: estados e u − u_ant */
 #define NPAR FURUTA_NP /* 8: α, β, γ, δ, η, μ1, μ2, h */
+#define QV_ACEL 1e3     /* peso L1 da folga de |θ̈1| <= a_max [por rad/s²] (restrição suave) */
 
 struct mpc_acados {
     furuta_solver_capsule *cap;
@@ -86,18 +87,25 @@ mpc_acados *mpc_acados_cria(const mpc_config *cfg, const modelo *m, const real *
         for (int i = 0; i < 16; i++) We[i] += 2 * Pterm[i];
     custo_set(a, N, "W", We);
     /* folgas L1 de θ1, dθ1, dθ2 (estágios 1..N), sem termo quadrático */
-    double z[3] = {cfg->qv_theta1, cfg->qv_dtheta, cfg->qv_dtheta}, zero[3] = {0, 0, 0};
+    /* e a de |θ̈1| <= a_max (estágios 0..N-1, peso QV_ACEL): na ordem do acados, [θ1, dθ1, dθ2, θ̈1] em 1..N-1,
+     * [θ̈1] em 0 e [θ1, dθ1, dθ2] em N (comum/acados/gera.py) */
+    double z[4] = {cfg->qv_theta1, cfg->qv_dtheta, cfg->qv_dtheta, QV_ACEL}, zero[4] = {0, 0, 0, 0};
     for (int k = 1; k <= N; k++) {
         custo_set(a, k, "zl", z), custo_set(a, k, "zu", z);
         custo_set(a, k, "Zl", zero), custo_set(a, k, "Zu", zero);
     }
+    custo_set(a, 0, "zl", z + 3), custo_set(a, 0, "zu", z + 3);
+    custo_set(a, 0, "Zl", zero), custo_set(a, 0, "Zu", zero);
     /* restrições: u e Δu duras (0..N-1); θ1, dθ1, dθ2 suaves (1..N) */
     double umin = cfg->u_min, umax = cfg->u_max, dumin = cfg->du_min, dumax = cfg->du_max;
     double lbx[3] = {cfg->theta1_min, -cfg->dtheta_max, -cfg->dtheta_max};
     double ubx[3] = {cfg->theta1_max, cfg->dtheta_max, cfg->dtheta_max};
+    /* |θ̈1| <= a_max: a θ̈1 do modelo no início do estágio (o modelo_acel_braco do CHRONOS), dura; 0 = sem */
+    double ahi = cfg->a_max > 0 ? (double)cfg->a_max : 1e6, alo = -ahi;
     for (int k = 0; k < N; k++) {
         restr_set(a, k, "lbu", &umin), restr_set(a, k, "ubu", &umax);
         restr_set(a, k, "lg", &dumin), restr_set(a, k, "ug", &dumax);
+        restr_set(a, k, "lh", &alo), restr_set(a, k, "uh", &ahi);
     }
     for (int k = 1; k <= N; k++) restr_set(a, k, "lbx", lbx), restr_set(a, k, "ubx", ubx);
     memcpy(a->lbx, lbx, sizeof(lbx)), memcpy(a->ubx, ubx, sizeof(ubx));
