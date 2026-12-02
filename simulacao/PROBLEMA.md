@@ -12,6 +12,7 @@ Configuração: `compara.py` (`CUSTO`) sobre o `comum/furuta.ini`. Os dois monta
 | u e Δu | duros | duros | sim |
 | θ1, dθ1, dθ2 | suaves, folga L1 com peso qv | suaves, folga L1 com o mesmo qv | sim |
 | \|θ̈1\| ≤ a_max | **duro** | **suave** (folga L1, peso 1e3) | não |
+| \|τ\| ≤ tau_max (torque do motor, não linear) | **duro**, τ = C(ρ)x + D(ρ)u refeito a cada iteração dos ρ | **suave** (folga L1, peso 1e5), τ(x, u) exato linearizado a cada iteração do SQP | não (duro × suave) |
 | modelo de predição | qLPV: modelo congelado em ρ, ZOH exato, laço dos ρ | não linear exato, RK4 (1 subpasso) | não (é o que se compara) |
 | iterações | 5 do laço dos ρ, cada uma um QP por ponto interior | 5 do SQP, cada uma um QP no HPIPM | mesmo número |
 | regularização | nenhuma | Levenberg-Marquardt 10 (com 1 o QP falha) | não muda o ótimo, só os iterados |
