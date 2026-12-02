@@ -74,8 +74,17 @@ void embarcado_inclinacao_carrega(void);   // no boot, depois do device.begin():
 // controla por ensaio.duracao); modo 2 = a seco (calcula com os sensores, mas não comanda o motor); modo 3 =
 // benchmark do MPC com a configuração em uso e a planta simulada (não mexe no motor); modo 4 = simulação em tempo
 // real (furuta -sim): o controle do ensaio contra a planta calibrada do sim.exe, com telemetria (não mexe no motor).
+// Modo 5 = controle externo (furuta -ext): como o 1 (homing, partida, zero do θ2, duração, gravação), mas sem MPC
+// aqui: cada amostra k vai no tópico controle e o PC (pc/ext_ctl, pela ponte TCP do TraceView) devolve o θ̈1 pelo
+// furuta -a, aplicado na amostra k+1. Na telemetria, t_calc = atraso amostra→comando [ms] e estouros = comandos
+// atrasados. EXT_MAX_SEM amostras seguidas sem comando novo encerram o ensaio.
 // Devolve NULL se ligou, ou o motivo da recusa.
 const char *embarcado_liga(int modo);
+// Comando do PC para a amostra k (θ̈1 [rad/s²] e o torque u [N·m] só para a telemetria). false fora do modo 5.
+bool embarcado_ext_comando(int k, float a, float u);
+// O que o PC precisa para montar a mesma configuração: os ini -set desde o boot e os valores que o firmware muda
+// (flash, homing), como "secao.chave=valor" separados por ';' (para o config_arg do PC).
+int embarcado_ext_cfg(char *buf, int n);
 void embarcado_desliga(void);
 bool embarcado_ativo(void);
 bool embarcado_ultimo_resultado(ensaio_resultado *r);   // false se ainda não houve ensaio de controle

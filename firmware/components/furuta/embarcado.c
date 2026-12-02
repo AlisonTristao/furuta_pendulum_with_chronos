@@ -33,15 +33,55 @@ static ensaio_resultado s_ultimo;           // resultado do último ensaio de co
 static portMUX_TYPE s_mux_res = portMUX_INITIALIZER_UNLOCKED;
 static TaskHandle_t s_tarefa_mpc;
 static QueueHandle_t s_fila_tel;
-static volatile int s_pedido = 0;           // 0 = nada, 1 = controle, 2 = a seco, 3 = bench, 4 = sim, -1 = desliga
+static volatile int s_pedido = 0;           // 0 = nada, 1 = controle, 2 = a seco, 3 = bench, 4 = sim, 5 = externo, -1 = desliga
 static volatile bool s_ativo = false;
 static volatile fase_t s_fase = FASE_PARADO;
 static controlador s_ctl;
+static char s_sets[1024];                   // ini -set desde o boot/ini -reset, separados por ';' (furuta -ext manda ao PC)
 
 bool embarcado_config(const char *par)
 {
     if (s_ativo) return false;
-    return config_arg_silencioso(&s_cfg, par) == 0;
+    if (config_arg_silencioso(&s_cfg, par) != 0) return false;
+    size_t n = strlen(s_sets), m = strlen(par);
+    if (n + m + 2 < sizeof(s_sets)) {
+        if (n) s_sets[n++] = ';';
+        memcpy(s_sets + n, par, m + 1);
+    }
+    return true;
+}
+
+// Controle externo (modo 5): o PC calcula o θ̈1 com a amostra k (telemetria do tópico controle) e devolve pelo
+// furuta -a; a malha aplica o comando de k na amostra k+1, como o MPC embarcado. Atraso medido = da leitura da
+// amostra k (controle_amostra_us) até o comando de k chegar.
+#define EXT_MAX_SEM 10      /* amostras seguidas sem comando novo do PC: fim do ensaio (200 ms com Ts = 20 ms) */
+typedef struct {
+    int k;                  /* -1 = nenhum */
+    float a, u;
+} ext_cmd_t;
+static portMUX_TYPE s_mux_ext = portMUX_INITIALIZER_UNLOCKED;
+static volatile bool s_ext_ativo = false;
+static ext_cmd_t s_ext_cmd;                 // o comando mais novo que chegou
+static int s_ext_k_pub = -1;                // última amostra publicada
+static int64_t s_ext_us_pub;                // e quando ela foi lida pela malha
+static int64_t s_ext_atraso_us, s_ext_atraso_max_us, s_ext_atraso_soma_us;
+static unsigned s_ext_n_atraso;
+
+bool embarcado_ext_comando(int k, float a, float u)
+{
+    if (!s_ext_ativo) return false;
+    int64_t agora = esp_timer_get_time();
+    taskENTER_CRITICAL(&s_mux_ext);
+    if (k == s_ext_k_pub) {
+        int64_t d = agora - s_ext_us_pub;
+        s_ext_atraso_us = d;
+        s_ext_atraso_soma_us += d;
+        s_ext_n_atraso++;
+        if (d > s_ext_atraso_max_us) s_ext_atraso_max_us = d;
+    }
+    if (k > s_ext_cmd.k && k <= s_ext_k_pub) s_ext_cmd = (ext_cmd_t){k, a, u};
+    taskEXIT_CRITICAL(&s_mux_ext);
+    return true;
 }
 
 // Inclinação da mesa medida pelo furuta -inclina, na flash (NVS "furuta"/"incl": seno e cosseno [rad]). Vale por
@@ -132,6 +172,7 @@ bool embarcado_fisico_esquece(void)
 void embarcado_config_padrao(void)
 {
     if (s_ativo) return;
+    s_sets[0] = '\0';
     config_le_texto(furuta_ini, strlen(furuta_ini), &s_cfg);
     double sc[2], f[4];
     if (inclinacao_salva(sc)) s_cfg.e.incl_seno = sc[0], s_cfg.e.incl_cosseno = sc[1];
@@ -164,6 +205,19 @@ static int resumo(const config *c, char *buf, int n)
 }
 
 int embarcado_config_texto(char *buf, int n) { return resumo(&s_cfg, buf, n); }
+
+int embarcado_ext_cfg(char *buf, int n)
+{
+    const config *c = &s_cfg;
+    const ensaio *e = &c->e;
+    double t1 = c->mpc.theta1_max;
+    if (e->usa_limite_homing) t1 = controle_limite() - e->margem_theta1;   // como o roda_ensaio faz no real
+    return snprintf(buf, n,
+                    "%s%sfisico.L1=%.9g;fisico.l2=%.9g;fisico.I2=%.9g;fisico.mu2=%.9g;inclinacao.seno=%.9g;"
+                    "inclinacao.cosseno=%.9g;trim.valor=%.9g;mpc.theta1_max=%.9g;mpc.theta1_min=%.9g;ensaio.Ts=%.9g",
+                    s_sets, s_sets[0] ? ";" : "", c->f.L1, c->f.l2, c->f.I2, c->f.mu2, e->incl_seno, e->incl_cosseno,
+                    e->trim_valor, t1, -t1, e->Ts);
+}
 
 void embarcado_massa(double *m2, double *g)
 {
@@ -233,8 +287,8 @@ const char *embarcado_fase_nome(fase_t f)
 const char *embarcado_liga(int modo)
 {
     if (s_ativo) return "já tem um ensaio rodando";
-    if (modo == 1 && controle_estado() != EST_PRONTO) return "faça o homing antes (furuta -home)";
-    if (modo < 1 || modo > 4) return "modo inválido";
+    if ((modo == 1 || modo == 5) && controle_estado() != EST_PRONTO) return "faça o homing antes (furuta -home)";
+    if (modo < 1 || modo > 5) return "modo inválido";
     s_pedido = modo;
     xTaskNotifyGive(s_tarefa_mpc);
     return NULL;
@@ -261,12 +315,14 @@ void embarcado_zero_calibrado(void) { s_zero_calibrado = true; }
 
 static double wrap(double a) { return a - 2 * PI_D * floor((a + PI_D) / (2 * PI_D)); }
 
-// Um ensaio inteiro (modo 1 ou 2). Devolve o motivo do fim.
+// Um ensaio inteiro (modo 1, 2 ou 5). Devolve o motivo do fim.
 static const char *roda_ensaio(int modo)
 {
     config cfg = s_cfg;
     ensaio *e = &cfg.e;
-    if (modo == 1 && e->usa_limite_homing) {      // restrição de θ1 do MPC = limite do homing menos a margem
+    const bool ext = modo == 5;                   // controle externo: o PC calcula, a malha só aplica
+    const bool real = modo == 1 || ext;           // comanda o motor
+    if (real && e->usa_limite_homing) {           // restrição de θ1 do MPC = limite do homing menos a margem
         cfg.mpc.theta1_max = controle_limite() - e->margem_theta1;
         cfg.mpc.theta1_min = -cfg.mpc.theta1_max;
     }
@@ -275,8 +331,20 @@ static const char *roda_ensaio(int modo)
     controle_assina_amostra(s_tarefa_mpc, ts_ms);
     ulTaskNotifyTake(pdTRUE, 0);
 
-    s_fase = modo == 1 ? FASE_ESPERA : FASE_SECO;
+    s_fase = real ? FASE_ESPERA : FASE_SECO;
     bool criado = false;
+    int ext_aplicado = -1, ext_sem = 0;           // externo: k do comando em uso; amostras seguidas sem comando novo
+    unsigned ext_tarde = 0;                       // comandos que não chegaram até a amostra seguinte
+    float ext_u = 0;
+    if (ext) {
+        taskENTER_CRITICAL(&s_mux_ext);
+        s_ext_cmd = (ext_cmd_t){-1, 0, 0};
+        s_ext_k_pub = -1;
+        s_ext_atraso_us = s_ext_atraso_max_us = s_ext_atraso_soma_us = 0;
+        s_ext_n_atraso = 0;
+        taskEXIT_CRITICAL(&s_mux_ext);
+        s_ext_ativo = true;
+    }
     double a_pend = 0, t_quieto = -1, t_espera = 0, soma_th2 = 0, th2_min = 0, th2_max = 0;
     // resumo do equilíbrio (|θ2| que o controle vê < 0,15 rad): θ1 médio e faixa, rms θ2, quedas
     double eq_t1 = 0, eq_t1_min = 1e9, eq_t1_max = -1e9, eq_th2q = 0;
@@ -292,7 +360,7 @@ static const char *roda_ensaio(int modo)
     int k = 0, K = (int)lround(e->duracao / e->Ts);
     unsigned estouros = 0;
     const char *motivo = "fim da duração";
-    if (modo == 1)
+    if (real)
         saida_aviso(e->equilibrio ? "esperando o pêndulo perto do topo" : "esperando o pêndulo parado embaixo (1 s)");
     for (;;) {
         if (!ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(500))) {
@@ -303,11 +371,25 @@ static const char *roda_ensaio(int modo)
             motivo = "desligado (furuta -stop)";
             break;
         }
-        if (modo == 1) {
+        if (real) {
             estado_t est = controle_estado();
             if (est != EST_PRONTO && est != EST_RODANDO) {
                 motivo = controle_erro()[0] ? controle_erro() : controle_estado_nome(est);
                 break;
+            }
+            if (ext && criado && k > 0) {         // o comando do PC para a amostra k−1
+                ext_cmd_t c;
+                taskENTER_CRITICAL(&s_mux_ext);
+                c = s_ext_cmd;
+                taskEXIT_CRITICAL(&s_mux_ext);
+                if (c.k != k - 1) ext_tarde++;
+                if (c.k > ext_aplicado) {         // atrasado também vale: é mais novo que o em uso
+                    ext_aplicado = c.k, a_pend = c.a, ext_u = c.u;
+                    ext_sem = 0;
+                } else if (++ext_sem >= EXT_MAX_SEM) {
+                    motivo = "sem comando do PC";
+                    break;
+                }
             }
             controle_acel((float)a_pend);         // o comando calculado no período anterior entra agora
         }
@@ -366,6 +448,11 @@ static const char *roda_ensaio(int modo)
             if (!parte) continue;
             s_fase = FASE_RODANDO;
         }
+        if (!criado && ext) {                     // externo: nada a criar aqui, o PC cria na 1ª amostra
+            criado = true;
+            temp_ini = termopar_temp();
+            saida_aviso("externo ligado: o PC controla (furuta -a), driver %.1f °C", (double)temp_ini);
+        }
         if (!criado) {                            // cria na partida (~0,1 s: DLQR em double); a_pend = 0 até lá
             if (controlador_cria(&s_ctl, &cfg, x) != 0) {
                 motivo = "falha ao criar o MPC";
@@ -386,11 +473,24 @@ static const char *roda_ensaio(int modo)
             resumo(&cfg, txt, sizeof(txt));
             gravador_inicia(controle_amostra_us(), true, e->Ts, txt);
         }
-        int64_t t0 = esp_timer_get_time();
-        mpc_info in;
-        double a = controlador_passo(&s_ctl, x, k * e->Ts, &in);
-        float t_calc = (esp_timer_get_time() - t0) * 1e-3f;
-        a_pend = a;
+        mpc_info in = {0};
+        double a, u;
+        float t_calc;
+        if (ext) {                                // publica a amostra k para o PC; a = o que está aplicado agora
+            taskENTER_CRITICAL(&s_mux_ext);
+            s_ext_k_pub = k;
+            s_ext_us_pub = controle_amostra_us();
+            t_calc = s_ext_atraso_us * 1e-3f;     // no campo t_calc: o atraso do último comando [ms]
+            taskEXIT_CRITICAL(&s_mux_ext);
+            a = a_pend, u = ext_u;
+            in.finito = 1;
+        } else {
+            int64_t t0 = esp_timer_get_time();
+            a = controlador_passo(&s_ctl, x, k * e->Ts, &in);
+            t_calc = (esp_timer_get_time() - t0) * 1e-3f;
+            u = s_ctl.u;
+            a_pend = a;
+        }
         // repouso com o motor solto: só com o braço já parado (dθ1 comandada ~0); sai na hora em que o repouso sai
         if (modo == 1 && e->repouso_solta) {
             bool solta = s_ctl.repousando && fabs(x[2]) < 0.02;
@@ -398,13 +498,14 @@ static const char *roda_ensaio(int modo)
             solto = solta;
             controle_solta_braco(solta);
         }
-        if (ulTaskNotifyValueClear(NULL, 0) > 0) {   // passou do período: aplica já e conta o estouro
+        if (!ext && ulTaskNotifyValueClear(NULL, 0) > 0) {   // passou do período: aplica já e conta o estouro
             estouros++;
             if (modo == 1) controle_acel((float)a_pend);
         }
-        telemetria_t tl = {(float)(k * e->Ts), {(float)x[0], (float)x[1], (float)x[2], (float)x[3]}, (float)s_ctl.u,
+        unsigned n_est = ext ? ext_tarde : estouros;     // externo: comandos atrasados no campo estouros
+        telemetria_t tl = {(float)(k * e->Ts), {(float)x[0], (float)x[1], (float)x[2], (float)x[3]}, (float)u,
                            (float)a, t_calc, (unsigned char)in.n_qp, (unsigned char)in.n_it,
-                           (unsigned short)(estouros > 65535 ? 65535 : estouros), (float)s_ctl.trim};
+                           (unsigned short)(n_est > 65535 ? 65535 : n_est), ext ? 0.0f : (float)s_ctl.trim};
         xQueueSend(s_fila_tel, &tl, 0);           // fila cheia: perde a amostra, não atrasa o controle
         gravador_lenta(&tl);
         double th_eq = wrap(x[1]);                // x[1]: como o controle viu (sem o offset do topo e a mesa)
@@ -434,21 +535,32 @@ static const char *roda_ensaio(int modo)
     // Driver desligado na hora, sem frear: freando e depois parado em READY (até 10 s, DESLIGA_OCIOSO_MS) ele fica
     // com a corrente cheia, que parado não é limitada pela força contraeletromotriz, e o driver dava um degrau até
     // 70 e poucos °C (14/11). O braço fica solto: o próximo start pede o homing de novo, como já pedia.
-    bool desligou = modo == 1 && controle_estado() != EST_OCIOSO && controle_estado() != EST_FALHA;
+    bool desligou = real && controle_estado() != EST_OCIOSO && controle_estado() != EST_FALHA;
     if (desligou) controle_habilita(false);
-    if (criado && e->trim) {                      // o próximo ensaio começa do trim aprendido (ini -reset zera)
+    const bool ctl = criado && !ext;              // o controlador embarcado existiu (no externo ele está no PC)
+    if (ext) {
+        s_ext_ativo = false;
+        taskENTER_CRITICAL(&s_mux_ext);
+        unsigned n = s_ext_n_atraso;
+        double medio = n ? s_ext_atraso_soma_us * 1e-3 / n : 0, maximo = s_ext_atraso_max_us * 1e-3;
+        taskEXIT_CRITICAL(&s_mux_ext);
+        saida_aviso("externo: %u comandos no tempo de %d amostras, %u atrasados (chegaram depois da amostra "
+                    "seguinte); atraso amostra→comando médio %.2f ms, máx %.2f ms",
+                    n, k, ext_tarde, medio, maximo);
+    }
+    if (ctl && e->trim) {                         // o próximo ensaio começa do trim aprendido (ini -reset zera)
         s_cfg.e.trim_valor = s_ctl.trim;
         saida_aviso("trim do zero do θ2: %+.4f rad (%+.2f°)%s", s_ctl.trim, s_ctl.trim * 180 / PI_D,
                     fabs(s_ctl.trim) >= e->trim_max ? " - no limite trim.max: confira o zero (furuta -calibra)" : "");
     }
-    if (criado && !e->equilibrio)                 // o estado em que o impulso entregou o pêndulo ao MPC
+    if (ctl && !e->equilibrio)                    // o estado em que o impulso entregou o pêndulo ao MPC
         saida_aviso("subida: impulso %.0f ms, energia %.3f, θ1 %+.3f θ2 %+.3f dθ1 %+.2f dθ2 %+.2f na passagem; "
                     "topo em %.2f s; zero %s (repouso %+.2f°)",
                     s_ctl.imp_t * 1e3, s_ctl.imp_e, s_ctl.imp_x[0], s_ctl.imp_x[1], s_ctl.imp_x[2],
                     s_ctl.imp_x[3], t_topo, zero_osc ? "da oscilação" : "do repouso", zero_rep * 180 / PI_D);
-    int rerefs = criado ? s_ctl.rerefs : 0;
-    double t_repouso = criado ? s_ctl.n_repouso * e->Ts : 0;
-    if (criado) controlador_libera(&s_ctl);
+    int rerefs = ctl ? s_ctl.rerefs : 0;
+    double t_repouso = ctl ? s_ctl.n_repouso * e->Ts : 0;
+    if (ctl) controlador_libera(&s_ctl);
     if (eq_n > 0)
         saida_aviso("equilíbrio: %.1f s no topo (%d%%), θ1 médio %+.3f rad (faixa %+.2f..%+.2f), rms θ2 %.2f°, %d quedas, "
                     "%d re-referências, %.1f s em repouso (motor solto %d vezes), driver %.1f °C",
@@ -569,7 +681,7 @@ static void tarefa_mpc(void *arg)
     for (;;) {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
         int modo = s_pedido;
-        if (modo < 1 || modo > 4) continue;
+        if (modo < 1 || modo > 5) continue;
         s_ativo = true;
         if (modo == 3) {
             s_fase = FASE_BENCH;

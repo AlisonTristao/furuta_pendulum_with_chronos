@@ -157,6 +157,14 @@ public:
             .add("bench", [] { return liga(3); }, "furuta -bench: tempo do MPC com a config em uso (planta simulada)")
             .add("sim", [] { return liga(4); },
                  "furuta -sim: ensaio simulado em tempo real (planta da seção [sim]), com telemetria; sem motor")
+            .add("ext", [] { return ext(); },
+                 "furuta -ext: controle pelo PC (após o homing): espera a partida como o -start, publica cada amostra "
+                 "no tópico controle e aplica o furuta -a do PC (pc/ext_ctl.exe pela ponte TCP do TraceView, link "
+                 "Serial). Na telemetria, t_calc = atraso amostra->comando [ms] e estouros = comandos atrasados")
+            .add("a", [](uint32_t k, float a, float u) {
+                // caminho de 50 Hz: sem printf nem log (cada linha a mais disputa o link com a telemetria)
+                return embarcado_ext_comando((int)k, a, u) ? uint8_t{RESULT_OK} : uint8_t{RESULT_ERROR};
+            }, "furuta -a <k>, <a [rad/s²]>, <u [N·m]>: comando do PC para a amostra k (só no -ext)")
             .add("grava", [](uint16_t hz) {
                 if (gravador_gravando()) return err("gravando: espere o fim do ensaio");
                 if (!gravador_taxa(hz)) return err("hz: divisor de 1000 (1000, 500, 250, 200, 100, ...) ou 0");
@@ -355,8 +363,23 @@ private:
         saida_aviso("%s", modo == 1 ? "controle ligado: esperando a condição de partida"
                                : modo == 2 ? "a seco ligado"
                                : modo == 3 ? "bench rodando no núcleo 1"
-                                           : "simulação ligada (furuta -stop para)");
+                               : modo == 4 ? "simulação ligada (furuta -stop para)"
+                                           : "externo ligado: esperando a condição de partida");
         return RESULT_OK;
+    }
+
+    // furuta -ext: primeiro a configuração para o PC (uma linha "ext_cfg: ..."; o pc/ext_ctl lê na resposta do
+    // comando), depois liga o modo 5
+    static uint8_t ext() {
+        if (operacao_ocupada()) return err("tem uma operação rodando (furuta -stop interrompe)");
+        if (controle_estado() != EST_PRONTO) return err("faça o homing antes (furuta -home)");
+        static char buf[1536];
+        int n = embarcado_ext_cfg(buf, sizeof(buf));
+        if (n >= (int)sizeof(buf)) return err("configuração grande demais para o ext_cfg (muitos ini -set)");
+        tracekit::printf("ext_cfg: ");
+        imprime(buf, n);
+        tracekit::printf("\n");
+        return liga(5);
     }
 
     static uint8_t set(const char* par) {

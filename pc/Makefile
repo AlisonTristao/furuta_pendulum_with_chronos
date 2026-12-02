@@ -30,6 +30,13 @@ sim_acados.exe: sim.c $(NUCLEO) $(AC_SRC) $(HDRS)
 analise_planos.exe: analise_planos.c $(NUCLEO) $(AC_SRC) $(HDRS)
 	$(CC) $(CFLAGS) $(AC_INC) -o $@ analise_planos.c $(NUCLEO) $(AC_SRC) $(AC_LIB) $(LDLIBS)
 
+# controle do pêndulo real pelo PC (furuta -ext), pela ponte TCP local do TraceView (ext_ctl.c; só Windows)
+ext_ctl.exe: ext_ctl.c $(NUCLEO) $(HDRS)
+	$(CC) $(CFLAGS) -o $@ ext_ctl.c $(NUCLEO) $(LDLIBS) -lws2_32
+
+ext_ctl_acados.exe: ext_ctl.c $(NUCLEO) $(AC_SRC) $(HDRS)
+	$(CC) $(CFLAGS) $(AC_INC) -o $@ ext_ctl.c $(NUCLEO) $(AC_SRC) $(AC_LIB) $(LDLIBS) -lws2_32
+
 # teste do furuta -excita na planta simulada (excita_sim.c)
 excita_sim.exe: excita_sim.c $(NUCLEO) $(HDRS)
 	$(CC) $(CFLAGS) -o $@ excita_sim.c $(NUCLEO) $(LDLIBS)
