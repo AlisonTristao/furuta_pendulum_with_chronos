@@ -18,8 +18,9 @@ swing-up, tempo de subida, custo atingido em malha fechada, tempo de cálculo e 
 - [ ] **CHRONOS canônico por codegen (exigência)** — **adiado** até uma sessão num PC com MATLAB. Lá: MATLAB Coder
       no toolbox do CHRONOS, o C gerado vai para `simulacao/chronos_canonico/gerado/` e entra no `sim` como mais um
       solver. Até lá, nada de MATLAB neste PC.
-- [ ] Driver de comparação: `sim_estat.py` rodando os dois executáveis com as mesmas sementes → tabela + figuras
-      em `simulacao/resultados/`.
+- [x] Driver de comparação: `simulacao/compara.py` (custo comum no dicionário `CUSTO`, mesmas sementes) →
+      `simulacao/resultados/comparacao.md`. Por enquanto com a nossa versão do CHRONOS em C.
+- [ ] Figuras da comparação (trajetórias sobrepostas, tempo de cálculo por passo) e custo em malha fechada.
 
 ## 2. CHRONOS embarcado (`firmware/`, `ensaio_real/`)
 
