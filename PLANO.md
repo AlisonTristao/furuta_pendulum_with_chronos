@@ -15,14 +15,9 @@ swing-up, tempo de subida, custo atingido em malha fechada, tempo de cálculo e 
 - [ ] **acados em C** — já existe: `comum/acados/gera.py` → código C gerado (`simulacao/acados_N40/` para N40
       uniforme). Falta: um `simulacao/comparacao.ini` único que fixe N, pesos, Ts e limites para os dois, e gerar o
       acados a partir dele (hoje o N/pesos estão espalhados entre `gera.py` e `furuta.ini`).
-- [ ] **CHRONOS canônico** — o CHRONOS original é toolbox MATLAB. Sem MATLAB neste PC, as opções:
-  - **A. (recomendada)** Tomar o nosso `comum/chronos.c` como o canônico em C e **validar** contra o MATLAB uma vez,
-    noutro PC com MATLAB: um script `chronos_canonico/valida.m` roda o toolbox em K estados salvos (CSV gerado aqui)
-    e grava as soluções; aqui um teste compara. Sem codegen, sem MATLAB no dia a dia.
-  - B. MATLAB Coder noutro PC (licença do Coder), traz o C gerado para `chronos_canonico/gerado/` e compila no sim.
-    Mais fiel, mas depende de licença e o C do Coder é pesado.
-  - C. Octave: roda o .m do CHRONOS (se não usar nada exclusivo do MATLAB), mas **não faz codegen**; serve só para
-    a validação da opção A sem precisar de MATLAB.
+- [ ] **CHRONOS canônico por codegen (exigência)** — **adiado** até uma sessão num PC com MATLAB. Lá: MATLAB Coder
+      no toolbox do CHRONOS, o C gerado vai para `simulacao/chronos_canonico/gerado/` e entra no `sim` como mais um
+      solver. Até lá, nada de MATLAB neste PC.
 - [ ] Driver de comparação: `sim_estat.py` rodando os dois executáveis com as mesmas sementes → tabela + figuras
       em `simulacao/resultados/`.
 
