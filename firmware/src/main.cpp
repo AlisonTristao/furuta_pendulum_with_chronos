@@ -161,6 +161,9 @@ public:
                  "furuta -ext: controle pelo PC (após o homing): espera a partida como o -start, publica cada amostra "
                  "no tópico controle e aplica o furuta -a do PC (pc/ext_ctl.exe pela ponte TCP do TraceView, link "
                  "Serial). Na telemetria, t_calc = atraso amostra->comando [ms] e estouros = comandos atrasados")
+            .add("ext_cfg", [](uint8_t parte) { return ext_cfg(parte); },
+                 "furuta -ext_cfg <parte>: configuração para o PC (ini -set da sessão, [fisico] e inclinação da flash, "
+                 "θ1 do homing, trim) em pedaços: \"ext_cfg <parte>/<total>: ...\"")
             .add("a", [](uint32_t k, float a, float u) {
                 // caminho de 50 Hz: sem printf nem log (cada linha a mais disputa o link com a telemetria)
                 return embarcado_ext_comando((int)k, a, u) ? uint8_t{RESULT_OK} : uint8_t{RESULT_ERROR};
@@ -368,18 +371,36 @@ private:
         return RESULT_OK;
     }
 
-    // furuta -ext: primeiro a configuração para o PC (uma linha "ext_cfg: ..."; o pc/ext_ctl lê na resposta do
-    // comando), depois liga o modo 5
+    // furuta -ext: liga o modo 5 (o PC pega a configuração antes, pelo furuta -ext_cfg)
     static uint8_t ext() {
         if (operacao_ocupada()) return err("tem uma operação rodando (furuta -stop interrompe)");
         if (controle_estado() != EST_PRONTO) return err("faça o homing antes (furuta -home)");
+        return liga(5);
+    }
+
+    // furuta -ext_cfg <parte>: a configuração para o PC (embarcado_ext_cfg) em pedaços de até EXT_CFG_PEDACO
+    // caracteres, cortados entre os "secao.chave=valor": a resposta de um comando pela ponte do TraceView é cortada
+    // em ~200 caracteres. Imprime "ext_cfg <parte>/<total>: <pedaço>".
+    static constexpr int EXT_CFG_PEDACO = 140;
+    static uint8_t ext_cfg(int parte) {
         static char buf[1536];
         int n = embarcado_ext_cfg(buf, sizeof(buf));
-        if (n >= (int)sizeof(buf)) return err("configuração grande demais para o ext_cfg (muitos ini -set)");
-        tracekit::printf("ext_cfg: ");
-        imprime(buf, n);
-        tracekit::printf("\n");
-        return liga(5);
+        if (n >= (int)sizeof(buf)) return err("configuração grande demais (muitos ini -set)");
+        int ini[32], fim[32], total = 0;   // pedaços [ini, fim), sem o ';' entre eles
+        for (int i = 0; i < n && total < 32;) {
+            int j = i, corte = -1;
+            while (j < n && j - i <= EXT_CFG_PEDACO) {
+                if (buf[j] == ';') corte = j;
+                j++;
+            }
+            if (j >= n && j - i <= EXT_CFG_PEDACO) corte = n;   // o resto cabe
+            if (corte <= i) return err("um secao.chave=valor maior que o pedaço");
+            ini[total] = i, fim[total] = corte, total++;
+            i = corte + 1;
+        }
+        if (parte < 0 || parte >= total) return err("parte inexistente");
+        tracekit::printf("ext_cfg %d/%d: %.*s\n", parte, total, fim[parte] - ini[parte], buf + ini[parte]);
+        return RESULT_OK;
     }
 
     static uint8_t set(const char* par) {

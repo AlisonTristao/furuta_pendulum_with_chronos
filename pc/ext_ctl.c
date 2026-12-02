@@ -219,30 +219,50 @@ int main(int argc, char **argv)
         return 1;
     }
     char ped[512];
-    snprintf(ped, sizeof(ped), "{\"id\":1,\"op\":\"subscribe\",\"device\":\"%s\",\"topic\":\"controle\"}\n", disp);
+    /* rate = 1/Ts: o tópico controle é por evento, mas a placa reenvia a última amostra na taxa assinada (o padrão
+     * da ponte, 1 kHz, enchia a USB e atrasava os comandos) */
+    snprintf(ped, sizeof(ped), "{\"id\":1,\"op\":\"subscribe\",\"device\":\"%s\",\"topic\":\"controle\",\"rate\":%g}\n",
+             disp, 1.0 / cfg.e.Ts);
     envia(ped);
     if (resposta(1, linha, sizeof(linha), 3000) || !igual(linha, "ok", "true", 0)) {
         fprintf(stderr, "subscribe recusado: %s\n", linha);
         return 1;
     }
-    /* wait_ms curto: a linha ext_cfg sai na hora, e a partida leva pelo menos 1 s (pêndulo parado embaixo) */
-    snprintf(ped, sizeof(ped), "{\"id\":2,\"op\":\"command\",\"device\":\"%s\",\"text\":\"furuta -ext\",\"wait_ms\":300}\n",
-             disp);
-    envia(ped);
-    if (resposta(2, linha, sizeof(linha), 3000) || texto(linha, "output", saida, sizeof(saida))) {
-        fprintf(stderr, "furuta -ext sem resposta: %s\n", linha);
-        return 1;
+    /* A configuração da placa em pedaços (a resposta de um comando pela ponte é cortada em ~200 caracteres):
+     * "ext_cfg <parte>/<total>: secao.chave=valor;..." */
+    int id = 2, total = 1;
+    for (int parte = 0; parte < total; parte++, id++) {
+        snprintf(ped, sizeof(ped),
+                 "{\"id\":%d,\"op\":\"command\",\"device\":\"%s\",\"text\":\"furuta -ext_cfg %d\",\"wait_ms\":300}\n", id,
+                 disp, parte);
+        envia(ped);
+        if (resposta(id, linha, sizeof(linha), 3000) || texto(linha, "output", saida, sizeof(saida))) {
+            fprintf(stderr, "furuta -ext_cfg %d sem resposta: %s\n", parte, linha);
+            return 1;
+        }
+        char cab[32];
+        snprintf(cab, sizeof(cab), "ext_cfg %d/", parte);
+        char *ec = strstr(saida, cab);
+        if (!ec || sscanf(ec + strlen(cab), "%d", &total) != 1 || !(ec = strstr(ec, ": "))) {
+            fprintf(stderr, "furuta -ext_cfg %d: resposta inesperada (firmware antigo?):\n%s\n", parte, saida);
+            return 1;
+        }
+        ec += 2;
+        ec[strcspn(ec, "\r\n")] = '\0';
+        for (char *tok = strtok(ec, ";"); tok; tok = strtok(NULL, ";"))
+            if (config_arg(&cfg, tok)) fprintf(stderr, "ext_cfg: não aplicou %s\n", tok);
     }
-    char *ec = strstr(saida, "ext_cfg: ");
-    if (!ec) {
-        fprintf(stderr, "o firmware não ligou o modo externo:\n%s\n", saida);
-        return 1;
-    }
-    ec += strlen("ext_cfg: ");
-    ec[strcspn(ec, "\r\n")] = '\0';
-    for (char *tok = strtok(ec, ";"); tok; tok = strtok(NULL, ";"))
-        if (config_arg(&cfg, tok)) fprintf(stderr, "ext_cfg: não aplicou %s\n", tok);
     config_imprime(&cfg);
+    /* wait_ms curto: a partida leva pelo menos 1 s (pêndulo parado embaixo) */
+    snprintf(ped, sizeof(ped), "{\"id\":%d,\"op\":\"command\",\"device\":\"%s\",\"text\":\"furuta -ext\",\"wait_ms\":300}\n",
+             id, disp);
+    envia(ped);
+    if (resposta(id, linha, sizeof(linha), 3000) || !igual(linha, "ok", "true", 0)) {
+        texto(linha, "error", saida, sizeof(saida)) == 0 || texto(linha, "output", saida, sizeof(saida)) == 0
+            ? fprintf(stderr, "o firmware não ligou o modo externo:\n%s\n", saida)
+            : fprintf(stderr, "furuta -ext sem resposta: %s\n", linha);
+        return 1;
+    }
     const ensaio *e = &cfg.e;
     printf("modo externo ligado na placa: esperando a partida (até 60 s; Ctrl+C manda furuta -stop)\n");
     fflush(stdout);
@@ -266,10 +286,9 @@ int main(int argc, char **argv)
             motivo = "a ponte fechou a conexão";
             break;
         }
-        if (r == 0) {
-            if (periodo_agora() - ultimo > (criado ? 2.0 : 65.0)) break;
-            continue;
-        }
+        /* checado a cada linha: fora do ensaio a placa reenvia a última amostra, então nunca fica em silêncio */
+        if (periodo_agora() - ultimo > (criado ? 1.0 : 65.0)) break;
+        if (r == 0) continue;
         if (!igual(linha, "topic", "controle", 1)) continue;
         const char *v = valor(linha, "v");
         double t, x[4], atraso, atrasados;
@@ -278,9 +297,14 @@ int main(int argc, char **argv)
             continue;
         if (num(v, "t_calc", &atraso)) atraso = NAN;
         if (num(v, "estouros", &atrasados)) atrasados = NAN;
-        ultimo = periodo_agora();
         int k = (int)lround(t / e->Ts);
+        /* Sem evento novo a placa reenvia a última amostra na taxa assinada (a do ensaio anterior, ou toda zerada
+         * antes do 1º): o ensaio começa só numa amostra de k pequeno que não seja a zerada, e repetidas não contam
+         * para o "parou de publicar". */
+        if (t == 0 && x[0] == 0 && x[1] == 0 && x[2] == 0 && x[3] == 0) continue;
+        if (!criado && k > 2) continue;
         if (k <= k_ant) continue;                 /* repetida ou fora de ordem */
+        ultimo = periodo_agora();
         /* θ2 chega em [-π, π) (0 = topo): desfaz as voltas (|Δθ2| < π por período) para o controle ver o contínuo */
         if (criado) {
             double d = x[1] - th2_ant;
