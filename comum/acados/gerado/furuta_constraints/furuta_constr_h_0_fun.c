@@ -34,6 +34,7 @@ extern "C" {
 #define casadi_s1 CASADI_PREFIX(s1)
 #define casadi_s2 CASADI_PREFIX(s2)
 #define casadi_s3 CASADI_PREFIX(s3)
+#define casadi_s4 CASADI_PREFIX(s4)
 #define casadi_sq CASADI_PREFIX(sq)
 
 /* Symbol visibility in DLLs */
@@ -65,11 +66,13 @@ CASADI_SYMBOL_EXPORT int furuta_constr_h_0_fun_casadi_real_size(void) { return (
 static const casadi_int casadi_s0[3] = {5, 1, 1};
 static const casadi_int casadi_s1[3] = {1, 1, 1};
 static const casadi_int casadi_s2[3] = {0, 1, 1};
-static const casadi_int casadi_s3[3] = {8, 1, 1};
+static const casadi_int casadi_s3[3] = {10, 1, 1};
+static const casadi_int casadi_s4[3] = {2, 1, 1};
 
-/* furuta_constr_h_0_fun:(i0[5],i1,i2[0],i3[8])->(o0) */
+/* furuta_constr_h_0_fun:(i0[5],i1,i2[0],i3[10])->(o0[2]) */
 static int casadi_f0(const casadi_real** arg, casadi_real** res, casadi_int* iw, casadi_real* w, int mem) {
-  casadi_real a00, a01, a02, a03, a04, a05, a06, a07, a08, a09, a10;
+  casadi_real a00, a01, a02, a03, a04, a05, a06, a07, a08, a09, a10, a11;
+  casadi_real a12, a13;
   a00=arg[3]? arg[3][3] : 0;
   a01=arg[1]? arg[1][0] : 0;
   a02=arg[3]? arg[3][5] : 0;
@@ -93,29 +96,56 @@ static int casadi_f0(const casadi_real** arg, casadi_real** res, casadi_int* iw,
   a01=(a01-a05);
   a01=(a00*a01);
   a06=cos(a06);
-  a08=(a08*a06);
-  a06=arg[3]? arg[3][4] : 0;
-  a06=(a06*a10);
-  a05=arg[3]? arg[3][6] : 0;
-  a05=(a05*a04);
-  a04=-5.0000000000000000e-01;
-  a04=(a04*a02);
-  a04=(a04*a03);
-  a04=(a04*a07);
-  a04=(a04*a03);
-  a05=(a05+a04);
-  a06=(a06-a05);
   a06=(a08*a06);
-  a01=(a01-a06);
-  a06=arg[3]? arg[3][0] : 0;
-  a02=(a02*a10);
-  a02=(a02*a10);
-  a06=(a06+a02);
-  a06=(a06*a00);
-  a08=casadi_sq(a08);
-  a06=(a06-a08);
-  a01=(a01/a06);
+  a05=arg[3]? arg[3][4] : 0;
+  a05=(a05*a10);
+  a09=arg[3]? arg[3][6] : 0;
+  a09=(a09*a04);
+  a11=-5.0000000000000000e-01;
+  a11=(a11*a02);
+  a11=(a11*a03);
+  a11=(a11*a07);
+  a11=(a11*a03);
+  a11=(a09+a11);
+  a11=(a05-a11);
+  a11=(a06*a11);
+  a01=(a01-a11);
+  a11=arg[3]? arg[3][0] : 0;
+  a12=(a02*a10);
+  a12=(a12*a10);
+  a11=(a11+a12);
+  a11=(a11*a00);
+  a13=casadi_sq(a06);
+  a11=(a11-a13);
+  a01=(a01/a11);
   if (res[0]!=0) res[0][0]=a01;
+  a11=arg[3]? arg[3][8] : 0;
+  a11=(a11+a12);
+  a11=(a11*a01);
+  a12=5.0000000000000000e-01;
+  a12=(a12*a02);
+  a12=(a12*a03);
+  a12=(a12*a03);
+  a12=(a12*a07);
+  a12=(a12-a09);
+  a12=(a12+a05);
+  a01=(a06*a01);
+  a12=(a12-a01);
+  a12=(a12/a00);
+  a06=(a06*a12);
+  a11=(a11+a06);
+  a06=arg[3]? arg[3][9] : 0;
+  a06=(a06*a03);
+  a11=(a11+a06);
+  a02=(a02*a07);
+  a02=(a02*a03);
+  a02=(a02*a04);
+  a11=(a11+a02);
+  a08=(a08*a10);
+  a08=(a08*a04);
+  a08=(a08*a04);
+  a11=(a11-a08);
+  if (res[0]!=0) res[0][1]=a11;
   return 0;
 }
 
@@ -175,7 +205,7 @@ CASADI_SYMBOL_EXPORT const casadi_int* furuta_constr_h_0_fun_sparsity_in(casadi_
 
 CASADI_SYMBOL_EXPORT const casadi_int* furuta_constr_h_0_fun_sparsity_out(casadi_int i) {
   switch (i) {
-    case 0: return casadi_s1;
+    case 0: return casadi_s4;
     default: return 0;
   }
 }

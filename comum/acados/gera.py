@@ -31,7 +31,7 @@ os.environ.setdefault("ACADOS_SOURCE_DIR", os.path.join(RAIZ, "firmware", "exter
 from acados_template import AcadosModel, AcadosOcp, AcadosOcpSolver  # noqa: E402
 
 NOME = "furuta"
-NP = 8   # alpha, beta, gamma, delta, eta, mu1, mu2, h
+NP = 10  # alpha, beta, gamma, delta, eta, mu1, mu2, h, alpha_r, mu1_r (braço real: torque do motor)
 ITER_MAX = 20   # iterações SQP no máximo (mpc.l_max <= isso)
 
 
@@ -46,6 +46,18 @@ def ode(x, u, p):
     r2 = -mu2 * d2 - N21 * d1 + et * s
     det = M11 * M22 - M12 * M12
     return ca.vertcat(d1, d2, (M22 * r1 - M12 * r2) / det, (-M12 * r1 + M11 * r2) / det)
+
+
+def torque(x, u, p):
+    """τ do motor (modelo_saidas, comum/modelo.c, sem a saturação de velocidade do qLPV): 1ª linha do modelo com o
+    braço REAL (alpha_r, mu1_r) e a θ̈1 que o modelo virtual dá para u, θ̈2 da 2ª linha."""
+    al, be, ga, de, et, mu1, mu2 = (p[i] for i in range(7))
+    al_r, mu1_r = p[8], p[9]
+    th2, d1, d2 = x[1], x[2], x[3]
+    s, c, s2 = ca.sin(th2), ca.cos(th2), ca.sin(2 * th2)
+    a = ode(x, u, p)[2]
+    dd2 = (-mu2 * d2 + 0.5 * be * d1 * d1 * s2 + et * s - ga * c * a) / de
+    return (al_r + be * s * s) * a + ga * c * dd2 + mu1_r * d1 + be * s2 * d1 * d2 - ga * s * d2 * d2
 
 
 def modelo(nsub):
@@ -64,8 +76,9 @@ def modelo(nsub):
     m.name = NOME
     m.x, m.u, m.p = x, u, p
     m.disc_dyn_expr = ca.vertcat(xs, u)
-    # θ̈1 comandada no início do estágio (o modelo_acel_braco do CHRONOS): restrição |θ̈1| <= a_max (mpc.a_max)
-    m.con_h_expr_0 = m.con_h_expr = ode(x[:4], u, p)[2]
+    # no início do estágio: θ̈1 comandada (modelo_acel_braco) e τ do motor (modelo_saidas), para |θ̈1| <= a_max e
+    # |τ| <= tau_max (o CHRONOS linearizado em C(ρ)x + D(ρ)u, refeito a cada iteração dos ρ; aqui a expressão exata)
+    m.con_h_expr_0 = m.con_h_expr = ca.vertcat(ode(x[:4], u, p)[2], torque(x[:4], u, p))
     return m
 
 
@@ -83,7 +96,7 @@ def main():
     ocp.name = NOME
     ocp.model = modelo(a.nsub)
     # valores de referência só para a geração (o mpc_acados.c sobrescreve tudo)
-    ocp.parameter_values = np.array([5.5e-3, 1.6e-4, 1.2e-4, 1.8e-4, 1.5e-2, 1e-3, 1.4e-4, 0.02])
+    ocp.parameter_values = np.array([5.5e-3, 1.6e-4, 1.2e-4, 1.8e-4, 1.5e-2, 1e-3, 1.4e-4, 0.02, 5e-4, 0])
 
     so = ocp.solver_options
     so.N_horizon = N
@@ -120,8 +133,8 @@ def main():
     k.D = np.array([[1.0]])
     k.lg, k.ug = np.array([-10.0]), np.array([10.0])
     # |θ̈1| <= a_max, dura (estágios 0..N-1); o mpc_acados.c põe ±a_max (ou ±1e6 com mpc.a_max = 0)
-    k.lh_0 = k.lh = np.array([-300.0])
-    k.uh_0 = k.uh = np.array([300.0])
+    k.lh_0 = k.lh = np.array([-300.0, -0.41])
+    k.uh_0 = k.uh = np.array([300.0, 0.41])
     ib = np.array([0, 2, 3])               # θ1, dθ1, dθ2 (θ2 sem limite: BIG no CHRONOS)
     lb, ub = np.array([-1.46, -25, -25.0]), np.array([1.46, 25, 25.0])
     k.idxbx, k.lbx, k.ubx, k.idxsbx = ib, lb, ub, np.arange(3)
@@ -129,12 +142,13 @@ def main():
     # |θ̈1| <= a_max suave (folga L1): dura, com x0 fixo e |Δu| duro, às vezes nenhum u cabe no estágio 0, o QP
     # falha e o braço fica parado. Folgas por estágio, na ordem do acados: [θ1, dθ1, dθ2, θ̈1] (1..N-1), [θ̈1] (0),
     # [θ1, dθ1, dθ2] (N); os pesos vêm do mpc_acados.c
-    k.idxsh = k.idxsh_0 = np.array([0])
+    # τ também suave: [θ1, dθ1, dθ2, θ̈1, τ] (1..N-1), [θ̈1, τ] (0)
+    k.idxsh = k.idxsh_0 = np.array([0, 1])
     z = np.array([1e5, 1e3, 1e3])
-    c.zl = c.zu = np.r_[z, 1e3]
-    c.Zl = c.Zu = np.zeros(4)
-    c.zl_0 = c.zu_0 = np.array([1e3])
-    c.Zl_0 = c.Zu_0 = np.zeros(1)
+    c.zl = c.zu = np.r_[z, 1e3, 1e5]
+    c.Zl = c.Zu = np.zeros(5)
+    c.zl_0 = c.zu_0 = np.array([1e3, 1e5])
+    c.Zl_0 = c.Zu_0 = np.zeros(2)
     c.zl_e = c.zu_e = z
     c.Zl_e = c.Zu_e = np.zeros(3)
 

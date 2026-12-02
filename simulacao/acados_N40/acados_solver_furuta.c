@@ -89,7 +89,7 @@
 #define NSGN   FURUTA_NSGN
 #define NSBXN  FURUTA_NSBXN
 // initial value of stagewise parameters
-static const double p_init[] = {0.0055,0.00016,0.00012,0.00018,0.015,0.001,0.00014,0.02,};
+static const double p_init[] = {0.0055,0.00016,0.00012,0.00018,0.015,0.001,0.00014,0.02,0.0005,0,};
 
 
 
@@ -605,7 +605,9 @@ void furuta_acados_create_setup_nlp_in_numerical_values(furuta_solver_capsule* c
 
     // change only the non-zero elements:
     zl_0[0] = 1000;
+    zl_0[1] = 100000;
     zu_0[0] = 1000;
+    zu_0[1] = 100000;
 
     ocp_nlp_cost_model_set(nlp_config, nlp_dims, nlp_in, 0, "Zl", Zl_0);
     ocp_nlp_cost_model_set(nlp_config, nlp_dims, nlp_in, 0, "Zu", Zu_0);
@@ -623,10 +625,12 @@ void furuta_acados_create_setup_nlp_in_numerical_values(furuta_solver_capsule* c
     zl[1] = 1000;
     zl[2] = 1000;
     zl[3] = 1000;
+    zl[4] = 100000;
     zu[0] = 100000;
     zu[1] = 1000;
     zu[2] = 1000;
     zu[3] = 1000;
+    zu[4] = 100000;
 
     for (int i = 1; i < N; i++)
     {
@@ -699,7 +703,9 @@ void furuta_acados_create_setup_nlp_in_numerical_values(furuta_solver_capsule* c
     double* lh_0 = luh_0;
     double* uh_0 = luh_0 + NH0;
     lh_0[0] = -300;
+    lh_0[1] = -0.41;
     uh_0[0] = 300;
+    uh_0[1] = 0.41;
 
     ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, 0, "lh", lh_0);
     ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, 0, "uh", uh_0);
@@ -713,6 +719,7 @@ void furuta_acados_create_setup_nlp_in_numerical_values(furuta_solver_capsule* c
     // set up soft bounds for nonlinear constraints
     int* idxsh_0 = malloc(NSH0 * sizeof(int));
     idxsh_0[0] = 0;
+    idxsh_0[1] = 1;
     double* lush_0 = calloc(2*NSH0, sizeof(double));
     double* lsh_0 = lush_0;
     double* ush_0 = lush_0 + NSH0;
@@ -802,7 +809,9 @@ void furuta_acados_create_setup_nlp_in_numerical_values(furuta_solver_capsule* c
     double* lh = luh;
     double* uh = luh + NH;
     lh[0] = -300;
+    lh[1] = -0.41;
     uh[0] = 300;
+    uh[1] = 0.41;
 
     for (int i = 1; i < N; i++)
     {
@@ -844,6 +853,7 @@ void furuta_acados_create_setup_nlp_in_numerical_values(furuta_solver_capsule* c
     // set up soft bounds for nonlinear constraints
     int* idxsh = malloc(NSH * sizeof(int));
     idxsh[0] = 0;
+    idxsh[1] = 1;
     double* lush = calloc(2*NSH, sizeof(double));
     double* lsh = lush;
     double* ush = lush + NSH;
@@ -1325,7 +1335,7 @@ int furuta_acados_update_params(furuta_solver_capsule* capsule, int stage, doubl
 {
     int solver_status = 0;
 
-    int casadi_np = 8;
+    int casadi_np = 10;
     if (casadi_np != np) {
         printf("acados_update_params: trying to set %i parameters for external functions."
             " External function has %i parameters. Exiting.\n", np, casadi_np);

@@ -64,14 +64,14 @@ CASADI_SYMBOL_EXPORT int furuta_dyn_disc_phi_fun_jac_casadi_real_size(void) { re
 
 static const casadi_int casadi_s0[3] = {5, 1, 1};
 static const casadi_int casadi_s1[3] = {1, 1, 1};
-static const casadi_int casadi_s2[3] = {8, 1, 1};
+static const casadi_int casadi_s2[3] = {10, 1, 1};
 static const casadi_int casadi_s3[26] = 
   {6, 5, 0, 5, 9, 13, 17, 18,
   0, 1, 2, 3, 4, 0, 2, 3,
   4, 0, 2, 3, 4, 0, 2, 3,
   4, 0};
 
-/* furuta_dyn_disc_phi_fun_jac:(i0[5],i1,i2[8])->(o0[5],o1[6x5,18nz]) */
+/* furuta_dyn_disc_phi_fun_jac:(i0[5],i1,i2[10])->(o0[5],o1[6x5,18nz]) */
 static int casadi_f0(const casadi_real** arg, casadi_real** res, casadi_int* iw, casadi_real* w, int mem) {
   casadi_real a000, a001, a002, a003, a004, a005, a006, a007, a008, a009, a010, a011;
   casadi_real a012, a013, a014, a015, a016, a017, a018, a019, a020, a021, a022, a023;

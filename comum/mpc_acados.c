@@ -15,8 +15,9 @@
 
 #define NX FURUTA_NX   /* 5: θ1, θ2, dθ1, dθ2, u_ant */
 #define NY FURUTA_NY   /* 5: estados e u − u_ant */
-#define NPAR FURUTA_NP /* 8: α, β, γ, δ, η, μ1, μ2, h */
+#define NPAR FURUTA_NP /* 10: α, β, γ, δ, η, μ1, μ2, h, α_r, μ1_r */
 #define QV_ACEL 1e3     /* peso L1 da folga de |θ̈1| <= a_max [por rad/s²] (restrição suave) */
+#define QV_TAU 1e5      /* peso L1 da folga de |τ| <= tau_max [por N·m] (restrição suave) */
 
 struct mpc_acados {
     furuta_solver_capsule *cap;
@@ -70,7 +71,7 @@ mpc_acados *mpc_acados_cria(const mpc_config *cfg, const modelo *m, const real *
     /* parâmetros: modelo e duração do estágio */
     for (int k = 0; k <= N; k++) {
         int j = k < N ? k : N - 1;
-        double p[NPAR] = {m->alpha, m->beta, m->gamma, m->delta, m->eta, m->mu1, m->mu2, h ? h[j] : m->Ts};
+        double p[NPAR] = {m->alpha, m->beta, m->gamma, m->delta, m->eta, m->mu1, m->mu2, h ? h[j] : m->Ts, m->alpha_r, m->mu1_r};
         furuta_acados_update_params(a->cap, k, p, NPAR);
     }
     /* custo: estágio k (1..N-1) pesa x_k com o peso do estado x(k) do CHRONOS (coluna k-1 de w); o estágio 0 só Δu
@@ -89,7 +90,7 @@ mpc_acados *mpc_acados_cria(const mpc_config *cfg, const modelo *m, const real *
     /* folgas L1 de θ1, dθ1, dθ2 (estágios 1..N), sem termo quadrático */
     /* e a de |θ̈1| <= a_max (estágios 0..N-1, peso QV_ACEL): na ordem do acados, [θ1, dθ1, dθ2, θ̈1] em 1..N-1,
      * [θ̈1] em 0 e [θ1, dθ1, dθ2] em N (comum/acados/gera.py) */
-    double z[4] = {cfg->qv_theta1, cfg->qv_dtheta, cfg->qv_dtheta, QV_ACEL}, zero[4] = {0, 0, 0, 0};
+    double z[5] = {cfg->qv_theta1, cfg->qv_dtheta, cfg->qv_dtheta, QV_ACEL, QV_TAU}, zero[5] = {0, 0, 0, 0, 0};
     for (int k = 1; k <= N; k++) {
         custo_set(a, k, "zl", z), custo_set(a, k, "zu", z);
         custo_set(a, k, "Zl", zero), custo_set(a, k, "Zu", zero);
@@ -101,11 +102,13 @@ mpc_acados *mpc_acados_cria(const mpc_config *cfg, const modelo *m, const real *
     double lbx[3] = {cfg->theta1_min, -cfg->dtheta_max, -cfg->dtheta_max};
     double ubx[3] = {cfg->theta1_max, cfg->dtheta_max, cfg->dtheta_max};
     /* |θ̈1| <= a_max: a θ̈1 do modelo no início do estágio (o modelo_acel_braco do CHRONOS), dura; 0 = sem */
-    double ahi = cfg->a_max > 0 ? (double)cfg->a_max : 1e6, alo = -ahi;
+    /* |τ| <= tau_max: o τ do motor (modelo_saidas, exato), suave; 0 = sem */
+    double hhi[2] = {cfg->a_max > 0 ? (double)cfg->a_max : 1e6, cfg->tau_max > 0 ? (double)cfg->tau_max : 1e6};
+    double hlo[2] = {-hhi[0], -hhi[1]};
     for (int k = 0; k < N; k++) {
         restr_set(a, k, "lbu", &umin), restr_set(a, k, "ubu", &umax);
         restr_set(a, k, "lg", &dumin), restr_set(a, k, "ug", &dumax);
-        restr_set(a, k, "lh", &alo), restr_set(a, k, "uh", &ahi);
+        restr_set(a, k, "lh", hlo), restr_set(a, k, "uh", hhi);
     }
     for (int k = 1; k <= N; k++) restr_set(a, k, "lbx", lbx), restr_set(a, k, "ubx", ubx);
     memcpy(a->lbx, lbx, sizeof(lbx)), memcpy(a->ubx, ubx, sizeof(ubx));

@@ -21,7 +21,7 @@ INI = os.path.join(AQUI, "..", "comum", "furuta.ini")
 # Problema comum (N40 uniforme, ICIT): passo de 20 ms em 0,8 s, sem peso exponencial, |θ̈1| <= a_max
 CUSTO = {
     "mpc.Np": "40", "mpc.horizonte": "0.8", "mpc.Q": "10,100,10,1", "mpc.Rdu": "750",
-    "mpc.peso_exp": "0", "mpc.a_max": "300", "mpc.tau_max": "0",
+    "mpc.peso_exp": "0", "mpc.a_max": "300", "mpc.tau_max": "0.41",
 }
 # Planta simples: o mesmo modelo do MPC, sem atrito seco, sem mesa torta (nem a compensação dela no controle), sem
 # atraso, sem quantização (passo do motor, encoder) e sem ruído. A semente só muda o θ2 inicial.
