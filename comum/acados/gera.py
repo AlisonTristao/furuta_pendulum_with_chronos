@@ -93,7 +93,7 @@ def main():
     so.nlp_solver_max_iter = ITER_MAX   # teto (memória das estatísticas); o mpc_acados.c usa mpc.l_max
     so.hessian_approx = "GAUSS_NEWTON"
     so.qp_solver = a.qp
-    so.qp_solver_iter_max = 50
+    so.qp_solver_iter_max = 200   # 50 não bastava com N = 40 (QP_FAILURE); a memória do HPIPM sai daqui
     so.cost_scaling = np.ones(N + 1)   # peso por estágio já vem do mpc_config (∝ duração), como no CHRONOS
     so.print_level = 0
 

@@ -112,8 +112,7 @@ mpc_acados *mpc_acados_cria(const mpc_config *cfg, const modelo *m, const real *
     /* SQP: até l_max iterações (o papel do laço dos ρ) e tolerância acados_tol */
     int it = cfg->l_max;
     double tol = cfg->acados_tol > 0 ? cfg->acados_tol : 1e-6;
-    ocp_nlp_solver_opts_set(a->config, a->opts, "max_iter", &it);
-    ocp_nlp_solver_opts_set(a->config, a->opts, "tol_stat", &tol);
+    ocp_nlp_solver_opts_set(a->config, a->opts, "max_iter", &it);    ocp_nlp_solver_opts_set(a->config, a->opts, "tol_stat", &tol);
     ocp_nlp_solver_opts_set(a->config, a->opts, "tol_eq", &tol);
     ocp_nlp_solver_opts_set(a->config, a->opts, "tol_ineq", &tol);
     ocp_nlp_solver_opts_set(a->config, a->opts, "tol_comp", &tol);
@@ -157,6 +156,21 @@ void mpc_acados_passo(mpc_acados *a, const real x[4], real u_prev, const real re
     }
 
     int st = furuta_acados_solve(a->cap);
+    if (st == ACADOS_QP_FAILURE || st == ACADOS_MINSTEP) {
+        /* o QP falhou (N grande, chute ruim depois de uma falha): sem isso o iterado quebrado vira o chute do
+         * passo seguinte e o QP não volta mais (simulação N40: falha em todo passo a partir do 5º). Recomeça a
+         * frio: memória do QP zerada, x parado em x0 e u = 0 no horizonte */
+        furuta_acados_reset(a->cap, 1, 0, 0, 0);
+        double u0 = 0;
+        for (int k = 0; k <= N; k++) {
+            ocp_nlp_out_set(a->config, a->dims, a->out, a->in, k, "x", x0);
+            if (k < N) ocp_nlp_out_set(a->config, a->dims, a->out, a->in, k, "u", &u0);
+        }
+        st = furuta_acados_solve(a->cap);
+    }
+#ifndef ESP_PLATFORM
+    if (getenv("ACADOS_STATUS")) fprintf(stderr, "st %d\n", st);
+#endif
 
     int fin = st != ACADOS_NAN_DETECTED;
     for (int k = 0; k < N; k++) {
