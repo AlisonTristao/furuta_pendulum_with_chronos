@@ -23,8 +23,10 @@ CUSTO = {
     "mpc.Np": "40", "mpc.horizonte": "0.8", "mpc.Q": "10,100,10,1", "mpc.Rdu": "750",
     "mpc.peso_exp": "0", "mpc.a_max": "300", "mpc.tau_max": "0",
 }
-# Planta: sem o atrito seco do pêndulo (tc2), que o MPC não modela e só fazia o braço oscilar mais (0,30 -> 0,21 rad)
-PLANTA = {"sim.tc2": "0"}
+# Planta simples: o mesmo modelo do MPC, sem atrito seco, sem mesa torta (nem a compensação dela no controle), sem
+# atraso, sem quantização (passo do motor, encoder) e sem ruído. A semente só muda o θ2 inicial.
+PLANTA = {"sim.tc2": "0", "sim.inclinacao": "0", "inclinacao.seno": "0", "inclinacao.cosseno": "0",
+          "sim.atraso_ms": "0", "sim.passos_rev": "0", "sim.bits_enc": "0", "sim.ruido_enc": "0"}
 SOLVERS = {
     "CHRONOS (C)": ("sim.exe", ["mpc.solver=chronos"]),
     "acados":      ("sim_acados_N40.exe", ["mpc.solver=acados"]),
