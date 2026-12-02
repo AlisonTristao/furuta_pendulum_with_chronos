@@ -90,7 +90,7 @@ To bridge the gap between representation fidelity using nonlinear/phenomenologic
 
 In this work, we seek to thoroughly compare the numerical efficiency of \texttt{CHRONOS} with a state-of-the-art NMPC solver (\texttt{acados}), advocating for its use for NMPC prototyping, testing and industrial implementation with ease. Hence, our \textbf{contribution} is twofold:
 \begin{itemize}
-    \item First, we propose and describe a simple Furuta\footnote{\textcolor{red}{The Furuta pendulum is an underactuated mechanical system composed of a horizontal rotary arm and a pendulum free to rotate along the vertical plane. Its inherently unstable equilibrium, severe nonlinearities, and strong inertial coupling make it a rigorous benchmark for advanced control algorithms.}} validation platform for NMPC validation, based on low-cost components, additive manufacturing and an ESP$32$ breadboard to run the embedded control in real-time. The platform allows for flexible control validation and replicability of the presented results.
+    \item First, we propose a simple Furuta\footnote{\textcolor{red}{The Furuta pendulum is an underactuated mechanical system composed of a horizontal rotary arm and a pendulum free to rotate along the vertical plane. Its inherently unstable equilibrium, severe nonlinearities, and strong inertial coupling make it a rigorous benchmark for advanced control algorithms.}} validation platform for NMPC validation, using low-cost components, additive manufacturing and an ESP$32$ breadboard to run the embedded control in real-time. The platform allows for flexible control validation and replicability of the presented results.
     \item Then, we provide several results to compare \texttt{CHRONOS} to \texttt{acados} to the swing-up and regulation Furuta pendulum problem, in terms of overall control performance, constraint satisfaction, memory allocation and involved computational burden. By means of realistic simulations and experimental validation essays, we show the considerably simpler implementation using \texttt{CHRONOS}, which enables NMPC policies under $3$ ms (in average) when embedded to the ESP$32$.
 \end{itemize}
 %\noindent\textbf{Paper organisation}. \MMM{Aqui devem descrever como vao estruturar o artigo. Secao 2 recap qLPV MPC. Secao 3 trajetorias. Secao 4 Furuta model Secao 5 resultados?}
@@ -164,47 +164,6 @@ with corresponding matrices $\mathcal{A}(P_{k})$ and $\mathcal{B}(P_{k})$ \cite{
 
 Since the NMPC optimisation problem (detailed later) is solved at each sample $k$, the scheduling trajectory $P_{k}$ cannot be determined (only the sampled value $\rho(k)=f_\rho(x(k))$ is known), since it depends on future state variables, derived from control inputs that are computed from the optimization problem. Hence, the future states prediction $\hat{X}_k$ and, consequently, $\hat{P}_k$ will be numerically estimated, as discussed later.
 %
-\subsection{Associated uncertainty}
-\label{subsec:scheduling_estimation_uncertainty}In general, when qLPV NMPC algorithms are applied, there is an inherent mismatch between the true scheduling trajectory and the estimated one (i.e. $\widehat{P}_{k}\neq P_{k}$). This mismatch introduces a difference between the state predictions $\hat{X}_k$ used to compute the predictive control action and the true trajectory $X_k$. For a given input sequence $U_{k}$, we can establish that $X_{k} = \widehat{X}_{k} + W_{k}$, where $W_{k}$ represents the accumulated uncertainty along the prediction horizon.
-
-By exploiting \eqref{eq:true_lifted_prediction} and considering affine prediction matrices, we obtain $W_{k} =
-    \left[
-        \mathcal{A}(P_{k})
-        -
-        \mathcal{A}
-        \bigl(\widehat{P}_{k}\bigr)
-    \right]x(k) +
-    \left[
-        \mathcal{B}(P_{k})
-        -
-        \mathcal{B}
-        \bigl(\widehat{P}_{k}\bigr)
-    \right]U_{k}$.
-%
-To make explicit how this uncertainty vector is distributed across the NMPC predictions, we define
-\begin{equation}
-    W_{k}
-    =
-    \operatorname{col}\!\left(
-        w(k+1\mid k),
-        \ldots,
-        w(k+N_p\mid k)
-    \right),
-    \label{eq:uncertainty_sequence}
-\end{equation}
-where each term $w(k+j\mid k)$ represents the difference between the true and predicted states at the future sample $k+j$.
-
-Then, from the boundedness of the involved variables (states, inputs, scheduling parameters) and their variations, we can establish that each uncertainty term belongs to a known uncertainty set $S_x$, that is $w(k+j\mid k) \in \mathcal{S}_{x}(j)$, for all $j\in\mathbb{N}_{[1,N_p]}$. In particular, because the current scheduling parameter is known, the sets begin from
-$\mathcal{S}_{x}(1)=\{0\}$ and progressively enlarge along the horizon. A simple linear scaling can be used to compute the remaining sets, cf. \cite{sanches2025lpvpilot}, or other tubes \cite{rakovic2022homothetic,fiacchini2026novel}.
-
-To ensure the NMPC robustness w.r.t. the inherent prediction uncertainty, tightened constraints are imposed. In particular, we use, for all $j\in\mathbb{N}_{[1,N_p]}$, $\mathcal{X}_{j}:=\mathcal{X}\ominus\mathcal{S}_{x}(j)$. We emphasise that by using the constraint tightening $x(k+j\mid k)
-    \in
-    \mathcal{X}
-    \ominus
-    \mathcal{S}_{x}(j)$, the associated uncertainty is handled by accounting for a safety margin within the NMPC optimisation problem \cite{morato2021frozen,morato2024tracking}.
-%
-%
-%
 \subsection{NMPC formulation: Performance cost and optimisation}
 \label{subsec:qlpv_cost_optimization}
 %
@@ -266,7 +225,7 @@ In NMPC, a sliding-horizon paradigm is used, which means that after solving \eqr
 
 \subsection{\texttt{CHRONOS} implementation}
 \label{subsec:chronos_implementation}
-The formulation of the predictive control problem using the LPV approach, as presented above, preserves a convex optimisation structure to be solved at each sample, once the estimated parameter trajectory is defined. To exploit this structure in the numerical solution related to the QP in \eqref{eq:qlpv_nmpc_optimization}, we employ \texttt{CHRONOS}, a novel solver dedicated for embedded LPV NMPC applications under strict sampling periods \cite{borrell2025chronos}.
+The formulation of the predictive control problem using the LPV approach, as presented above, preserves a convex optimisation structure to be solved at each sample, once the estimated parameter trajectory is defined. To exploit this structure in the numerical solution related to the QP in \eqref{eq:qlpv_nmpc_optimization}, we employ \texttt{CHRONOS}, a novel solver dedicated for embedded LPV NMPC applications under strict sampling periods \citep{borrell2025chronos}.
 
 \texttt{CHRONOS} employs a classical primal only log-barrier interior point method using Riccati recursions to solve the KKT linear system arising from the the convex optimization problem posed when applying LPV NMPC. Its implementation also incorporates line-search procedures, slack variables to handle feasibility recovery and warm-start strategies, and robustness and stability arguments \cite{borrell2025chronos}.
 %
@@ -387,11 +346,12 @@ In synthesis, the measurements available at sample $k$ are used to compensate, u
 %
 % ---------------------------------------------------------------------------------------------------------------------
 % Seção 4 revisada (Alison, 01/12/2026): mudanças em ROXO. Referências novas em refs_modelo.bib.
+% Revisão de 02/12/2026: restrições não lineares do atuador e comparação preliminar com o acados em TEAL.
 % ---------------------------------------------------------------------------------------------------------------------
 
 \section{The Low-Cost Furuta Pendulum Benchmark}
 \label{sec:furuta_modeling}
-\noindent In this work, to evaluate the qLPV NMPC formulation and the different scheduling-trajectory estimation, we consider the Furuta pendulum nonlinear benchmark \cite{furuta1992}. This plant is an under-actuated mechanical system composed of a horizontal rotary arm and a pendulum free to rotate along the vertical plane. It is nonlinear, coupled, and has an unstable equilibrium and fast dynamics, making it particularly suitable for assessing NMPC under demanding operating conditions (both in terms of solution numerics and control performance).
+\noindent In this work, to evaluate the qLPV NMPC formulation and the different scheduling-trajectory estimation, we propose a low-cost Furuta pendulum nonlinear benchmark \cite{furuta1992}. This plant is an under-actuated mechanical system composed of a horizontal rotary arm and a pendulum free to rotate along the vertical plane. It is nonlinear, coupled, and has an unstable equilibrium and fast dynamics, making it particularly suitable for assessing NMPC under demanding operating conditions (both in terms of solution numerics and control performance).
 
 In Fig.~\ref{fig:furuta_pendulum}, we present a schematic representation of this system, including the adopted reference for the angular position of the rotary arm ($\theta_1$) and the pendulum's angle ($\theta_2$).
 \begin{figure}[htb]
@@ -628,10 +588,77 @@ A_c(\rho) & B_c(\rho)\\
 \end{equation}
 We note that, although $A_c(\rho)$ and $B_c(\rho)$ are affine in $\rho$, the resulting discrete-time matrices $A(\rho)$ and $B(\rho)$ are not. This does not affect the NMPC formulation: once $\widehat{P}_k$ is given, each stage matrix in \eqref{eq:qlpv_nmpc_optimization} is evaluated numerically through \eqref{eq:zoh_discretisation}, and the sampled problem remains a QP.}
 Since all state variables are assumed to be measurable, we consider the states as the outputs, i.e. $y(k)=x(k)$.
-
+%
 \subsection{Our experimental setup}
-\textcolor{red}{Bruno}
+\label{subsec:setup}
+Considering the aforementioned modelling of the Furuta pendulum, we are now in position to describe the validation platform built for NMPC benchmarks using low-cost components.
 
+Our platform, as presented in Fig.~\ref{fig:setup}, was designed for easy
+replication and affordable control tests. All the required components are listed with associated costs in Table~\ref{tab:bom}. In total, the platform costs approximately BRL~215.59 (i.e. USD $40$).
+
+In particular, the setup is as follows: a wooden base ($250\times150\times15$~mm)
+holds a 3D-printed ``tower"~which supports a stepper motor at the front, and the
+required electronic circuits at the back. The Furuta's arm is a printed part coupled to the motor shaft
+that houses, at its end, a $608$ bearing and the AS5600 magnetic encoder. Furthermore, a steel shaft of
+$\varnothing 8\times50$~mm dimension runs through the bearing: one end carries
+the encoder magnet and the other the pendulum rod ($134.5$~mm), for which the tip a holds a $1/4$\,in nut embedded during printing as a concentrated mass. The effective arm length, from the motor axis to the mid-plane of the rod, is $L_1 = 73$~mm.
+Two limit switches mounted on top of the motor restrict the arm travel to
+approximately $180^\circ$, which removes the need for a slip ring for the
+encoder wiring. The four printed parts (tower, arm, rod and limit-switch
+support) were made in PETG on a Bambu Lab X2D (0.20~mm layer height, 15\%
+infill), totalling 120.1~g of material and about 5~h of printing.
+
+The arm is driven by a NEMA~17 stepper motor (17HS4401, 1.7~A, 0.41~N\,m
+holding torque) through a DRV8825 step/direction driver, set to 1/16
+microstepping (3200 microsteps per revolution) with the current limited to
+1.4~A ($V_{\mathrm{ref}} = 0.70$~V). Unlike \citet{ju2025educational}, where the
+stepper motor is current-controlled and acts as a torque source, and hence the motor
+imposes the arm position and velocity, and $\theta_1$ is obtained by counting
+the commanded micro-steps. The pendulum angle $\theta_2$ is measured by the
+AS5600 (12~bits, $0.088^\circ$) over I$^2$C. All processing runs on a
+YD-ESP32-S3 board (dual-core Xtensa LX7 at 240~MHz, 8~MB PSRAM), powered from
+the same 12~V, 2~A supply as the motor through a 7805 regulator.
+
+\MMM{Aqui paragrafo e comentario curto sobre circuitagem e eletronica. Bem direto ao ponto}
+%
+% TODO (firmware authors): torque/acceleration relation, estimation of the
+% velocities and task organisation.
+%
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=\columnwidth]{./img/furuta_setup.png}
+    \caption{Low-cost Furuta pendulum platform: (1) wooden base; (2) 3D-printed
+    motor tower; (3) NEMA~17 stepper motor; (4) limit switches and support;
+    (5) arm housing; (6) AS5600 encoder and magnet; (7) $\varnothing$8~mm steel
+    shaft and 608 bearing; (8) pendulum rod with embedded 1/4\,in nut;
+    (9) electronics (ESP32-S3, DRV8825, 7805).}
+    \label{fig:setup}
+\end{figure}
+%
+\begin{table}[htb]
+\begin{center}
+\caption{Components and costs of the platform.}\label{tab:bom}
+\begin{tabular}{lr}
+\hline
+Component & Cost (BRL) \\\hline
+YD-ESP32-S3 board & 69.00 \\
+NEMA 17 stepper (17HS4401) & 37.90 \\
+AS5600 encoder + magnet & 25.36 \\
+DRV8825 driver & 24.89 \\
+12~V, 2~A power supply & 20.00 \\
+PETG printed parts (4; 120.1~g) & 19.21 \\
+Limit switches (2) & 11.00 \\
+Steel shaft, 608 bearing, nut & 6.23 \\
+7805 regulator & 2.00 \\
+Wooden base & reused \\\hline
+\textbf{Total} & \textbf{215.59} \\\hline
+\end{tabular}
+\end{center}
+\end{table}
+
+\MMM{Aqui falta um paragrafo geral sobre como podemos usar a plataforma para controle. Pode ser generalista, mas eh importante dizermos que podemos usar o pendulo para validamros estrategias de regulacao (deixar sempre pendulo em upright position) e tambem de rejeicao de perturbacoes (que ai podemos dscrever como impulsinhos manuais ou steps como perturbacoes na entrada de controle). E que tb serve para propostios de reference tracking, ao selecionarmos uma posicao especifica para a rotacao (alem do upright position, podemos especificar que o controle deve para-lo para um $\theta_1$ desejado).\\ Tb pode explciar, num segundo paragrafo, das restricoes de memoria e processamento, explicando que podemos seja controlar pelo PC e serial, ou direto com controle embarcado na ESP e ai explicamos asm limitacoes praticas da esp. Devemos ressaltar a flexbilidade (pois da de trabalhar em PC e ESP) e tb como serve para prototiparmos controle embarcado rapido (como mostraremos a seguir), testando primeiro no PC e dps embarcando for real na esp e rodando sobre restricoes duras de tempo real e pouca capacidade numerica e de computo.}
+
+%
 {\color{purple}
 \subsection{Stepper-motor actuation and virtual-torque mapping}
 \label{subsec:stepper_mapping}
@@ -667,6 +694,37 @@ a(k)
 evaluated at the current state, with the same scheduling parameters $\rho(k)$ already computed for the NMPC. The cost of this mapping is therefore negligible. Substituting \eqref{eq:acc_map} into \eqref{eq:pendulum_acc} recovers exactly the second row of \eqref{eq:continuous_robotic_structure}, so the closed loop seen by the NMPC is that of the torque model with a \emph{virtual} arm of inertia $I_1$ and friction $\mu_1$.
 
 As a consequence, $I_1$ and $\mu_1$ are no longer physical quantities but design parameters: they set how much arm acceleration a unit of virtual torque produces (near rest, $\ddot\theta_1\approx u/\alpha$; with $I_1=5\times10^{-3}$~kg\,m$^2$, $1/\alpha\approx197$~rad\,s$^{-2}$ per N\,m), and hence scale the input weight and the input bounds of the NMPC. Only $L_1$, $m_2$, $l_2$, $I_2$ and $\mu_2$ must be identified (Sec.~\ref{subsec:identification}). This mapping assumes that the motor does not lose steps, i.e. that the arm follows the commanded acceleration.
+}
+
+{\color{teal}
+\subsection{Nonlinear actuator constraints}
+\label{subsec:actuator_constraints}
+Since the NMPC input $u$ is a virtual torque, a box constraint on $u$ does not bound what the stepper motor actually has to deliver. The motor loses steps either when the commanded acceleration is too large for the driver or when the torque required to follow it exceeds the motor torque. Both limits are nonlinear functions of the state and of the input, and are therefore imposed as output constraints.
+
+The first one bounds the commanded acceleration \eqref{eq:acc_map}, $\vert a(k)\vert\leq\overline{a}$. The second one bounds the torque that the motor must deliver to impose $a$. It is given by the first row of \eqref{eq:continuous_robotic_structure} written with the \emph{physical} arm, i.e. with $\alpha_r = I_{1,r}+m_2L_1^2$ and $\mu_{1,r}$, where $I_{1,r}$ and $\mu_{1,r}$ are the actual inertia and friction of the rotor, arm and pendulum shaft (not the design values of Sec.~\ref{subsec:stepper_mapping}):
+\begin{equation}
+\label{eq:motor_torque}
+\begin{aligned}
+\tau
+={}&
+\left(\alpha_r+\beta\sin^2\theta_2\right)a
++
+\gamma\cos\theta_2\,\ddot\theta_2
+\\
+&+
+\left(\mu_{1,r}+\beta\dot\theta_2\sin2\theta_2\right)\dot\theta_1
+-
+\gamma\dot\theta_2^2\sin\theta_2,
+\end{aligned}
+\end{equation}
+with $\vert\tau\vert\leq\overline{\tau}$, where $\overline{\tau}=0.41$~N\,m is the holding torque of the motor. Since $a$ and $\ddot\theta_2$ are the last two rows of $A_c(\rho)x+B_c(\rho)u$, both outputs can be written in the same qLPV form as the dynamics,
+\begin{equation}
+\label{eq:qlpv_outputs}
+\begin{bmatrix} a \\ \tau \end{bmatrix}
+=
+C_y(\rho)\,x + D_y(\rho)\,u,
+\end{equation}
+which is linear in $(x,u)$ for a given $\rho$. In \texttt{CHRONOS}, \eqref{eq:qlpv_outputs} enters the QP as a generic output constraint (cf. Sec.~\ref{subsec:chronos_implementation}): $C_y$ and $D_y$ are evaluated at each predicted stage with the estimated scheduling trajectory $\widehat{P}_k^{l}$, and they are re-evaluated at every outer iteration $l$ of the iterative estimation, together with $A(\rho)$ and $B(\rho)$. Hence, as $\widehat{P}_k^{l}$ converges, the linear output constraints converge to the nonlinear ones. In \texttt{acados}, the same outputs are given as the exact nonlinear functions $a(x,u)$ and $\tau(x,u)$, which the SQP linearises at every iteration. In both solvers, the comparison of Sec.~\ref{subsec:chronos_vs_acados} uses the same bounds, $\overline{a}=300$~rad\,s$^{-2}$ and $\overline{\tau}=0.41$~N\,m.
 }
 
 \subsection{\textcolor{red}{Parameter's identification}}
@@ -746,6 +804,54 @@ Table~\ref{tab:resultados} summarizes the average computational time, the root m
     \end{tabular}
 \end{table}
 %$
+%
+{\color{teal}
+\subsection{\texttt{CHRONOS} versus \texttt{acados} (preliminary)}
+\label{subsec:chronos_vs_acados}
+% PRELIMINAR (02/12/2026): CHRONOS aqui é a nossa tradução em C, rodando no PC. Será trocado pelo C do MATLAB Coder.
+% Gerado por simulacao/compara.py (32 sementes) e simulacao/fig_compara.py --semente melhor --coluna.
+To compare both solvers on the same problem, the iterative qLPV NMPC (\texttt{CHRONOS}, $l_{\max}=5$, $\epsilon=10^{-3}$) and a full nonlinear NMPC in \texttt{acados} were configured with identical ingredients: $N_p=40$ stages of $T_s=20$~ms, $Q=\operatorname{diag}(10,100,10,1)$, a weight of $750$ on $\Delta u$, the same DLQR terminal cost, hard bounds $\vert u\vert\leq2.5$, soft bounds on $\theta_1$ and on the joint velocities with the same $L_1$ slack weights, and the nonlinear actuator constraints of Sec.~\ref{subsec:actuator_constraints}. The only intended difference is the prediction model: \texttt{CHRONOS} uses the qLPV model \eqref{eq:zoh_discretisation} with the iterative scheduling estimate, whereas \texttt{acados} uses the nonlinear model \eqref{eq:continuous_robotic_structure} discretised by a fourth-order Runge--Kutta step, solved by SQP (Gauss--Newton Hessian, at most $5$ iterations, Levenberg--Marquardt regularisation of $10$) with \texttt{HPIPM} as QP solver. In \texttt{acados}, the actuator constraints are soft (slack weights $10^3$ and $10^5$), since hard ones occasionally made the QP infeasible at the first stage.
+
+The plant is the nonlinear model integrated by Runge--Kutta, without friction other than the viscous terms, measurement noise or quantisation. Each run lasts $15$~s: the pendulum starts at rest in the downward position, $\theta_2(0)=\pi+\delta$ with $\delta$ drawn uniformly in $[-0.05,\,0.05]$~rad, and a $45^\circ$ step is applied to the $\theta_1$ reference at $t=7.5$~s. Since the swing-up is sensitive to the initial condition, $32$ runs are performed for each solver. Fig.~\ref{fig:chronos_acados_estados} shows, for each solver, the run with the fastest swing-up, and Fig.~\ref{fig:chronos_acados_tempo} shows the computational time and the number of iterations of the same runs. The statistics are summarised in Table~\ref{tab:chronos_acados}.
+
+Both solvers bring the pendulum to the upright position in all $32$ runs. In \texttt{acados}, however, the pendulum overshoots the upright position in every run, completing almost one more turn before being captured (Fig.~\ref{fig:chronos_acados_estados}(b)), so that its swing-up never takes less than $1.7$~s. \texttt{CHRONOS} swings the pendulum up directly in part of the runs ($0.56$~s in the best one). In terms of computation, \texttt{CHRONOS} requires a single outer iteration after the swing-up, while the SQP of \texttt{acados} always uses its $5$ iterations, with up to about $300$ \texttt{HPIPM} iterations per sample during the swing-up, when its computational time exceeds $T_s$. On average, \texttt{CHRONOS} is about $20$ times faster.
+
+These results were obtained on a desktop computer, with the \texttt{CHRONOS} algorithm translated to C by the authors; they will be replaced by the code generated through Matlab \texttt{coder} and complemented by the embedded results of Sec.~\ref{sec:experimental_results}.
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=\columnwidth]{./img/chronos_acados_estados.pdf}
+    \caption{\texttt{CHRONOS} versus \texttt{acados} with the same cost and constraints (simulation, fastest swing-up of $32$ runs for each solver): (a) arm angular position, (b) pendulum angular position, and (c) virtual torque.}
+    \label{fig:chronos_acados_estados}
+\end{figure}
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=\columnwidth]{./img/chronos_acados_tempo.pdf}
+    \caption{Same runs as Fig.~\ref{fig:chronos_acados_estados}: (a) computational time per sample, (b) outer iterations per sample (\texttt{CHRONOS}: scheduling estimate updates; \texttt{acados}: SQP iterations), and (c) inner iterations per sample (\texttt{CHRONOS}: interior-point; \texttt{acados}: \texttt{HPIPM}).}
+    \label{fig:chronos_acados_tempo}
+\end{figure}
+\begin{table}[htb]
+    \centering
+    \caption{\texttt{CHRONOS} versus \texttt{acados} in simulation ($32$ runs). Swing-up time: median (min--max). Upright: share of the time after the first swing-up with $\vert\theta_2\vert<0.35$~rad. Computation: run of Fig.~\ref{fig:chronos_acados_tempo}, desktop computer.}
+    \label{tab:chronos_acados}
+    \setlength{\tabcolsep}{3pt}
+    \footnotesize
+    \begin{tabular}{lcc}
+        \hline
+        & \texttt{CHRONOS} & \texttt{acados} \\
+        \hline
+        Successful swing-ups & $32/32$ & $32/32$ \\
+        Swing-up time [s] & $1.47$ ($0.56$--$4.28$) & $1.78$ ($1.74$--$2.98$) \\
+        Upright [\%] (median) & $95$ & $94$ \\
+        RMS of $\theta_2$ in upright [$^\circ$] (median) & $1.26$ & $1.90$ \\
+        $\overline{t}_c$ / $\max t_c$ [ms] & $0.33$ / $1.74$ & $6.21$ / $29.6$ \\
+        Samples with $t_c>T_s$ [\%] & $0$ & $1.6$ \\
+        Outer iterations per sample (mean) & $1.17$ & $4.98$ \\
+        Inner iterations per sample (mean) & $11.7$ & $56.3$ \\
+        \hline
+    \end{tabular}
+\end{table}
+}
 %
 %
 \section{Experimental results}
