@@ -28,8 +28,8 @@ static void padroes(config *c)
     e.est_L1 = 0.5;
     e.est_L2 = 20;
     e.lado = 1;
-    e.impulso_a = 80;
-    e.impulso_ms = 200;
+    e.impulso_a = 15;
+    e.impulso_ms = 300;
     e.subida_vies = 0;
     e.reref = 0;
     e.reref_angulo = 0.26;
