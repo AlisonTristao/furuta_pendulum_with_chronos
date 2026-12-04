@@ -5,23 +5,52 @@
                 "autoTarget": true,
                 "baudRate": 5000000,
                 "bleAddress": "",
-                "blePeerUuid": "",
-                "cacheOtaPassword": false,
-                "cachePeerPassword": false,
+                "blePeerUuid": "0X9E226FAC",
+                "cachePeerPassword": true,
                 "commType": 0,
                 "description": "",
+                "extraLinks": [
+                    {
+                        "auto": true,
+                        "baudRate": 5000000,
+                        "bleAddress": "",
+                        "enabled": true,
+                        "parentDeviceId": "",
+                        "peerSourceId": 0,
+                        "portName": "",
+                        "tcpHost": "",
+                        "tcpPort": 44300,
+                        "transportType": 3,
+                        "usbPath": ""
+                    },
+                    {
+                        "auto": true,
+                        "baudRate": 5000000,
+                        "bleAddress": "",
+                        "enabled": true,
+                        "parentDeviceId": "",
+                        "peerSourceId": 0,
+                        "portName": "",
+                        "tcpHost": "",
+                        "tcpPort": 44300,
+                        "transportType": 0,
+                        "usbPath": ""
+                    }
+                ],
                 "id": "a6156cda-698c-4e4b-87d2-efa380471f60",
                 "lineTerminator": 1,
                 "name": "furuta",
-                "otaAddress": "",
+                "otaAddress": "furuta.local",
                 "parentDeviceId": "",
+                "peerPassword": "furuta",
                 "peerSourceId": 0,
                 "portName": "",
                 "robotName": "furuta",
                 "script": "",
+                "tcpFallbackHost": "192.168.0.123",
                 "tcpHost": "",
                 "tcpPort": 44300,
-                "transportType": 0,
+                "transportType": 4,
                 "usbPath": ""
             }
         ]
@@ -33,6 +62,20 @@
         "activeId": "f47391f8-7e34-4850-adca-95d99b117af3",
         "list": [
             {
+                "appearance": {
+                    "canvas": "dots",
+                    "cardBackground": "filled",
+                    "cardHeader": "filled",
+                    "chartStyle": "engineering",
+                    "controlStyle": "engineering",
+                    "corner": "square",
+                    "dataColors": "matlab",
+                    "density": "normal",
+                    "frame": "rounded",
+                    "gridLevel": "faint",
+                    "lineWeight": "thin",
+                    "palette": "light"
+                },
                 "dashboard": {
                     "breakpoint": "large",
                     "canvasHeightMultiplier": {
@@ -41,6 +84,40 @@
                     },
                     "gridPrecision": 2,
                     "items": [
+                        {
+                            "config": {
+                                "tabs": [
+                                    {
+                                        "deviceId": "a6156cda-698c-4e4b-87d2-efa380471f60"
+                                    }
+                                ]
+                            },
+                            "groupId": "",
+                            "id": "f091992b-3609-4e34-aece-0816faed0492",
+                            "key": "",
+                            "layouts": {
+                                "large": {
+                                    "height": 0.35,
+                                    "width": 0.5166666666666667,
+                                    "x": 0,
+                                    "y": 0.65
+                                },
+                                "medium": {
+                                    "height": 0.3333333333333333,
+                                    "width": 0.5,
+                                    "x": 0,
+                                    "y": 0
+                                },
+                                "small": {
+                                    "height": 0.35,
+                                    "width": 1,
+                                    "x": 0,
+                                    "y": 0
+                                }
+                            },
+                            "name": "",
+                            "type": "serial_monitor"
+                        },
                         {
                             "config": {
                                 "deviceId": "a6156cda-698c-4e4b-87d2-efa380471f60",
@@ -131,9 +208,9 @@
                             "key": "",
                             "layouts": {
                                 "large": {
-                                    "height": 0.275,
-                                    "width": 0.7,
-                                    "x": 0.3,
+                                    "height": 0.5125,
+                                    "width": 0.36666666666666664,
+                                    "x": 0.6333333333333333,
                                     "y": 0
                                 },
                                 "medium": {
@@ -226,9 +303,9 @@
                             "layouts": {
                                 "large": {
                                     "height": 0.35,
-                                    "width": 0.36666666666666664,
-                                    "x": 0,
-                                    "y": 0.55
+                                    "width": 0.3416666666666667,
+                                    "x": 0.5166666666666667,
+                                    "y": 0.65
                                 },
                                 "medium": {
                                     "height": 0.3333333333333333,
@@ -262,13 +339,13 @@
                                     },
                                     {
                                         "color": "#0a0f1e",
-                                        "fieldId": 2,
-                                        "fieldName": "theta1",
-                                        "max": 2.16,
-                                        "min": -2.16,
+                                        "fieldId": 7,
+                                        "fieldName": "a",
+                                        "max": 360,
+                                        "min": -360,
                                         "name": "acceleration",
                                         "style": "solid",
-                                        "unit": "rad"
+                                        "unit": "rad/s²"
                                     }
                                 ],
                                 "sourceId": "0x9E226FAC",
@@ -319,10 +396,10 @@
                             "key": "",
                             "layouts": {
                                 "large": {
-                                    "height": 0.275,
-                                    "width": 0.7,
-                                    "x": 0.3,
-                                    "y": 0.275
+                                    "height": 0.65,
+                                    "width": 0.36666666666666664,
+                                    "x": 0.26666666666666666,
+                                    "y": 0
                                 },
                                 "medium": {
                                     "height": 0.3333333333333333,
@@ -378,8 +455,8 @@
                             "key": "",
                             "layouts": {
                                 "large": {
-                                    "height": 0.55,
-                                    "width": 0.3,
+                                    "height": 0.65,
+                                    "width": 0.26666666666666666,
                                     "x": 0,
                                     "y": 0
                                 },
@@ -415,6 +492,7 @@
                                 "onRelease": "",
                                 "repeatIntervalMs": 200,
                                 "repeatWhileHeld": false,
+                                "style": "panel",
                                 "variant": "default"
                             },
                             "groupId": "",
@@ -422,10 +500,10 @@
                             "key": "",
                             "layouts": {
                                 "large": {
-                                    "height": 0.1,
-                                    "width": 0.13333333333333333,
-                                    "x": 0.13333333333333333,
-                                    "y": 0.9
+                                    "height": 0.075,
+                                    "width": 0.08333333333333333,
+                                    "x": 0,
+                                    "y": 0.1125
                                 },
                                 "medium": {
                                     "height": 0.3333333333333333,
@@ -448,7 +526,7 @@
                                 "confirmBeforeSend": false,
                                 "debounceMs": 150,
                                 "deviceId": "a6156cda-698c-4e4b-87d2-efa380471f60",
-                                "label": "start",
+                                "label": "start ",
                                 "longPress": {
                                     "command": "",
                                     "enabled": false,
@@ -459,6 +537,7 @@
                                 "onRelease": "",
                                 "repeatIntervalMs": 200,
                                 "repeatWhileHeld": false,
+                                "style": "panel",
                                 "variant": "success"
                             },
                             "groupId": "",
@@ -466,10 +545,10 @@
                             "key": "",
                             "layouts": {
                                 "large": {
-                                    "height": 0.1,
-                                    "width": 0.13333333333333333,
-                                    "x": 0.26666666666666666,
-                                    "y": 0.9
+                                    "height": 0.075,
+                                    "width": 0.08333333333333333,
+                                    "x": 0,
+                                    "y": 0.175
                                 },
                                 "medium": {
                                     "height": 0.3333333333333333,
@@ -492,7 +571,7 @@
                                 "confirmBeforeSend": false,
                                 "debounceMs": 150,
                                 "deviceId": "a6156cda-698c-4e4b-87d2-efa380471f60",
-                                "label": "stop",
+                                "label": "stop ",
                                 "longPress": {
                                     "command": "",
                                     "enabled": false,
@@ -503,6 +582,7 @@
                                 "onRelease": "",
                                 "repeatIntervalMs": 200,
                                 "repeatWhileHeld": false,
+                                "style": "panel",
                                 "variant": "danger"
                             },
                             "groupId": "",
@@ -510,10 +590,10 @@
                             "key": "",
                             "layouts": {
                                 "large": {
-                                    "height": 0.1,
-                                    "width": 0.13333333333333333,
-                                    "x": 0.4,
-                                    "y": 0.9
+                                    "height": 0.075,
+                                    "width": 0.08333333333333333,
+                                    "x": 0,
+                                    "y": 0.3
                                 },
                                 "medium": {
                                     "height": 0.3333333333333333,
@@ -536,7 +616,7 @@
                                 "confirmBeforeSend": true,
                                 "debounceMs": 150,
                                 "deviceId": "a6156cda-698c-4e4b-87d2-efa380471f60",
-                                "label": "auto",
+                                "label": "auto ",
                                 "longPress": {
                                     "command": "",
                                     "enabled": false,
@@ -547,6 +627,7 @@
                                 "onRelease": "",
                                 "repeatIntervalMs": 200,
                                 "repeatWhileHeld": false,
+                                "style": "panel",
                                 "variant": "default"
                             },
                             "groupId": "",
@@ -554,10 +635,10 @@
                             "key": "",
                             "layouts": {
                                 "large": {
-                                    "height": 0.1,
-                                    "width": 0.13333333333333333,
-                                    "x": 0.5333333333333333,
-                                    "y": 0.9
+                                    "height": 0.075,
+                                    "width": 0.08333333333333333,
+                                    "x": 0,
+                                    "y": 0.2375
                                 },
                                 "medium": {
                                     "height": 0.1,
@@ -580,7 +661,7 @@
                                 "confirmBeforeSend": false,
                                 "debounceMs": 150,
                                 "deviceId": "a6156cda-698c-4e4b-87d2-efa380471f60",
-                                "label": "zera",
+                                "label": "zerar ",
                                 "longPress": {
                                     "command": "",
                                     "enabled": false,
@@ -591,6 +672,7 @@
                                 "onRelease": "",
                                 "repeatIntervalMs": 200,
                                 "repeatWhileHeld": false,
+                                "style": "panel",
                                 "variant": "default"
                             },
                             "groupId": "",
@@ -598,10 +680,10 @@
                             "key": "",
                             "layouts": {
                                 "large": {
-                                    "height": 0.1,
-                                    "width": 0.13333333333333333,
+                                    "height": 0.075,
+                                    "width": 0.08333333333333333,
                                     "x": 0,
-                                    "y": 0.9
+                                    "y": 0.05
                                 },
                                 "medium": {
                                     "height": 0.3333333333333333,
@@ -616,30 +698,30 @@
                                     "y": 0
                                 }
                             },
-                            "name": "zera",
+                            "name": "zerar",
                             "type": "push_button"
                         },
                         {
                             "config": {
+                                "decimals": 0,
                                 "deviceId": "a6156cda-698c-4e4b-87d2-efa380471f60",
+                                "max": 85,
+                                "min": 20,
                                 "series": [
                                     {
                                         "color": "#2e6fe0",
                                         "fieldId": 1,
                                         "fieldName": "driver",
-                                        "max": 120,
-                                        "min": 0,
-                                        "name": "driver_temp",
-                                        "style": "solid",
-                                        "unit": "°C"
+                                        "name": "driver_temp"
                                     }
                                 ],
                                 "sourceId": "0x9E226FAC",
                                 "topicId": "0x0103",
                                 "topicName": "temperatura",
+                                "unit": "°C",
                                 "view": {
                                     "fillArea": false,
-                                    "gaugeShape": "arc",
+                                    "gaugeShape": "dial",
                                     "gridPoints": false,
                                     "hoverCrosshair": false,
                                     "info": true,
@@ -652,27 +734,13 @@
                                     "legendOpacity": 75,
                                     "lineWidth": 0,
                                     "markers": false,
-                                    "scaleLabels": false,
-                                    "style": "app",
+                                    "scaleLabels": true,
+                                    "style": "retro",
                                     "xAxisTitle": false,
                                     "xTickLabels": false,
                                     "yAxisTitle": true,
                                     "yTickLabels": true,
                                     "yTicks": 5
-                                },
-                                "xAxis": {
-                                    "limit": 30,
-                                    "mode": "time",
-                                    "sampleTimeMs": 20
-                                },
-                                "yAxis": {
-                                    "autoAxis": true,
-                                    "decimals": 0,
-                                    "grid": true,
-                                    "max": 100,
-                                    "min": 0,
-                                    "mode": "auto",
-                                    "unit": ""
                                 }
                             },
                             "groupId": "",
@@ -681,9 +749,9 @@
                             "layouts": {
                                 "large": {
                                     "height": 0.35,
-                                    "width": 0.3,
-                                    "x": 0.36666666666666664,
-                                    "y": 0.55
+                                    "width": 0.14166666666666666,
+                                    "x": 0.8583333333333333,
+                                    "y": 0.65
                                 },
                                 "medium": {
                                     "height": 0.3333333333333333,
@@ -699,25 +767,32 @@
                                 }
                             },
                             "name": "driver temp",
-                            "type": "dummy_line"
+                            "type": "dummy_gauge"
                         },
                         {
                             "config": {
-                                "tabs": [
-                                    {
-                                        "deviceId": "a6156cda-698c-4e4b-87d2-efa380471f60"
-                                    }
-                                ]
+                                "commandTemplate": "",
+                                "defaultValue": 50,
+                                "deviceId": "a6156cda-698c-4e4b-87d2-efa380471f60",
+                                "label": "theta 1 ref",
+                                "max": 90,
+                                "min": -90,
+                                "sendMode": "continuous",
+                                "showValue": true,
+                                "step": 1,
+                                "style": "panel",
+                                "throttleMs": 100,
+                                "unit": "°"
                             },
                             "groupId": "",
-                            "id": "f091992b-3609-4e34-aece-0816faed0492",
+                            "id": "c00f61c1-d298-4b37-88f7-f82d8e1439f4",
                             "key": "",
                             "layouts": {
                                 "large": {
-                                    "height": 0.45,
-                                    "width": 0.3333333333333333,
-                                    "x": 0.6666666666666666,
-                                    "y": 0.55
+                                    "height": 0.1375,
+                                    "width": 0.36666666666666664,
+                                    "x": 0.6333333333333333,
+                                    "y": 0.5125
                                 },
                                 "medium": {
                                     "height": 0.3333333333333333,
@@ -733,13 +808,13 @@
                                 }
                             },
                             "name": "",
-                            "type": "serial_monitor"
+                            "type": "slider"
                         }
                     ],
                     "verticalUnit": "page"
                 },
                 "id": "f47391f8-7e34-4850-adca-95d99b117af3",
-                "name": "Default"
+                "name": "Painel"
             }
         ]
     }
