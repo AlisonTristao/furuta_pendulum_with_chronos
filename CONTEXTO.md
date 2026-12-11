@@ -34,7 +34,11 @@ sucesso do swing-up, tempo de subida, rms, tempo de cálculo e memória.
 - Sim (32 sementes): compara.py refeito, os dois sobem 32/32 (CHRONOS captura 1,58 s, rms 1,56°; acados 1,78 s,
   1,95°). Planta realista com β certo (furuta.ini como está, N6): controlador com β novo captura em 1,67 s, 94 % no
   topo, 1 queda; com β antigo 2,32 s, 89 %, 3 quedas. Na planta simples o rms de equilíbrio piorou (0,46° → 1,56°,
-  sim biestável). Falta: ensaio no pêndulo real e refazer as figuras do artigo.
+  sim biestável).
+- Real (11/12): com a_max 300/tau_max 0,41 no QP caiu muito (69% e 5% no topo); o 98% de 01/12 foi antes dessas
+  restrições, que agora ficam 0 no furuta.ini. `furuta -excita 5` com o β novo: L1 71,5 mm, I2 2,49e-5, μ2 9,1e-5
+  (c_c 0,54); com eles, 95% e 97% no topo, 0 quedas (antes, 5-97% e quedas). Já no furuta.ini e gravado na placa.
+- Falta: mais rodadas no real, baixar os .mat, refazer compara.py/figuras (o [fisico] mudou) e a robustez com o μ2 novo.
 
 ## Pendências (ver `PLANO.md`)
 1. `simulacao/comparacao.ini` único fixando N, pesos, Ts e limites para os dois solvers (hoje espalhado entre
