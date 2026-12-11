@@ -103,9 +103,9 @@ def eventos(a):
 
 
 def ncol_leg(a):
-    # uma linha até 5 itens; acima disso, duas linhas
+    # uma linha até 5 itens (3 na largura de coluna, senão a legenda sai cortada); acima disso, duas linhas
     n = len(a.get_legend_handles_labels()[0])
-    return n if n <= 5 else int(np.ceil(n / 2))
+    return n if n <= (3 if args.coluna else 5) else int(np.ceil(n / 2))
 
 
 def folga_leg(a):
