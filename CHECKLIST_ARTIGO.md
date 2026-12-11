@@ -70,7 +70,9 @@ Contagem do acados (pasta `acados/` + `external/hpipm` + `external/blasfeo`; lin
 - [x] Notas do N6 na pág. 12: a nota foi apagada (o conteúdo já estava no texto).
 - [x] "capture": já estava trocado por "stabilise" no texto todo. Falta conferir se aparece dentro das figuras.
 - [ ] Link do repositório dos componentes (nota na seção 3) — falta o link.
-- [x] N6/N40 no texto da pág. 13 → "reduced-horizon" / "full-horizon".
+- [x] N6/N40 no texto da seção 5 → por extenso: "six-stage nonuniform problem" e "forty-stage uniform problem"
+      (o "reduced/full horizon" da revisão anterior estava errado: os dois têm o mesmo horizonte de 0,8 s).
+      As tabelas 4 e 5 seguem com $N_p=6$ / $N_p=40$.
 
 ### Notação
 - [x] P_f → Q_f (peso terminal), para não confundir com P̂_k e 𝒫.
@@ -87,7 +89,8 @@ Contagem do acados (pasta `acados/` + `external/hpipm` + `external/blasfeo`; lin
 - [~] Fig. 5(b): a legenda em LaTeX já diz qual é ‖P_k‖ e qual é ‖P̂_k‖; falta dentro do gráfico.
 - [ ] Figs. 6(b) e 8(b): falta a referência do θ2.
 - [ ] Fig. 9(b): ver a linha e o rótulo do Ts.
-- [ ] Figs. 8 e 9: ainda está escrito N6 e N40 na legenda dos gráficos.
+- [ ] Figs. 8 e 9: ainda está escrito N6 e N40 na legenda dos gráficos. Usar os mesmos nomes do texto
+      ("six-stage nonuniform" / "forty-stage uniform") ou "$N_p=6$" / "$N_p=40$", como nas tabelas.
 
 ### Depois dos testes novos
 - [ ] Atualizar os números das seções 3.4, 4 e 5, tabelas e figuras (inclui a frase nova da intro com
