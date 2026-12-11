@@ -49,9 +49,13 @@ Estado $x = (\theta_1, \theta_2, \dot\theta_1, \dot\theta_2)$, com θ1 o braço 
 topo). Parâmetros agrupados:
 
 $$
-\alpha = I_1 + m_2 L_1^2,\quad \beta = m_2 l_2^2,\quad \gamma = m_2 L_1 l_2,\quad \delta = I_2 + m_2 l_2^2,\quad
+\alpha = I_1 + m_2 L_1^2,\quad \beta = I_2 + m_2 l_2^2,\quad \gamma = m_2 L_1 l_2,\quad \delta = I_2 + m_2 l_2^2,\quad
 \eta = m_2\, g\, l_2
 $$
+
+β = δ porque a haste é fina: inclinada de θ2, ela soma $(I_2 + m_2 l_2^2)\sin^2\theta_2$ à inércia do braço (a inércia em
+torno do próprio eixo é desprezível). Até 11/12/2026 o código usava β = m2 l2², 35 % menor; nos ensaios reais o termo
+centrífugo medido (regressão) fica em ~0,5 = β/(2δ), não nos 0,37 da fórmula antiga.
 
 Dinâmica (Euler-Lagrange) com torque u no braço e atrito viscoso μ1, μ2:
 

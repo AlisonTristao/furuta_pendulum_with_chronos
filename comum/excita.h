@@ -5,7 +5,7 @@
  *
  *   θ̈2 = c_g sin θ2 + c_c dθ1² sin 2θ2 − c_a cos θ2 θ̈1 − c_v dθ2 − c_s sinal(dθ2) + c_o cos θ2
  *
- *   c_g = g l2/J,  c_c = l2²/(2J),  c_a = L1 l2/J,  c_v = μ2/(m2 J),  c_s = Tc/(m2 J),  c_o = c_g·δ (θ2 verdadeiro =
+ *   c_g = g l2/J,  c_c = β/(2δ) = 1/2,  c_a = L1 l2/J,  c_v = μ2/(m2 J),  c_s = Tc/(m2 J),  c_o = c_g·δ (θ2 verdadeiro =
  *   medido + δ: sin(θ2 + δ) ≈ sin θ2 + δ cos θ2)
  *
  * Por ensaio: mínimos quadrados robustos (Huber, IRLS) com θ̈2, dθ2 e θ̈1 por Savitzky-Golay (o mesmo filtro nos
@@ -87,15 +87,14 @@ const char *excita_combina(const excita_ajuste *aj, int n, excita_final *f);
 double excita_ca(const double c[EXC_NP]);         /* c_a0 + c_a1 */
 double excita_atraso_ms(const double c[EXC_NP]);  /* atraso efetivo de θ̈1 [ms] */
 
-/* Parâmetros físicos para a seção [fisico], com m2 fixo (só escala I2 e μ2). l2_fixo > 0: usa esse l2 (só o termo
- * centrífugo c_c depende dele; c_g, c_a e c_v ficam exatos); <= 0: o da regressão (2 c_c g / c_g). */
+/* Parâmetros físicos para a seção [fisico], com m2 e l2 fixos (só escalam I2 e μ2). l2 não sai da regressão: com
+ * β = I2 + m2 l2² (= δ, 11/12/2026) o c_c vale 1/2 para qualquer l2 e só confere o modelo. l2_fixo > 0 obrigatório. */
 typedef struct {
     double L1, l2, I2, mu2;  /* [m], [m], [kg m²], [N m s] */
     double J;                /* J/m2 [m²] */
     double Tc;               /* atrito seco [N m] (para sim.tc2) */
     double zero;             /* θ2 verdadeiro − medido [rad] (c_o / c_g): só informativo */
     double periodo;          /* 2π/√c_g [s] */
-    int l2_da_regressao;
 } excita_fisico;
 
 /* NULL se deu certo, ou o motivo (ex.: I2 < 0). */

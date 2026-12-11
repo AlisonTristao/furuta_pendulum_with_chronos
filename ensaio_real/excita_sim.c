@@ -26,7 +26,7 @@ static void verdade(const config *c, double cv[EXC_NP])
 {
     const fisico *f = &c->f;
     double J = f->I2 / f->m2 + f->l2 * f->l2, mu2 = c->e.mu2_planta > 0 ? c->e.mu2_planta : f->mu2;
-    double ver[EXC_NP] = {f->g * f->l2 / J, f->l2 * f->l2 / (2 * J), f->L1 * f->l2 / J, 0,
+    double ver[EXC_NP] = {f->g * f->l2 / J, 0.5 /* β/(2δ) */, f->L1 * f->l2 / J, 0,
                           mu2 / f->m2 / J, c->e.tc2 / f->m2 / J, -f->g * f->l2 / J * c->e.offset_th2};
     /* sim.offset_th2: medido = verdadeiro + offset, sin(θm − offset) ≈ sin θm − offset·cos θm */
     memcpy(cv, ver, sizeof(ver));
@@ -109,15 +109,13 @@ int main(int argc, char **argv)
     }
     printf("atraso de θ̈1: %.1f ms (planta: %.1f ms de atraso de comando)\n", excita_atraso_ms(fin.c), pl.e.atraso_ms);
     excita_fisico fr, fv;
-    excita_para_fisico(cv, pl.f.m2, pl.f.g, -1, &fv);
-    for (int modo = 0; modo < 2; modo++) {
-        err = excita_para_fisico(fin.c, nom.f.m2, nom.f.g, modo ? nom.f.l2 : -1, &fr);
-        printf("%s: %s", modo ? "l2 do ini" : "l2 da regressão", err ? err : "");
-        if (!err)
-            printf("L1 %.5f (%.5f)  l2 %.5f (%.5f)  I2 %.4e (%.4e)  mu2 %.4e (%.4e)  Tc %.2e  período %.4f s",
-                   fr.L1, fv.L1, fr.l2, fv.l2, fr.I2, fv.I2, fr.mu2, fv.mu2, fr.Tc, fr.periodo);
-        printf("\n");
-    }
+    excita_para_fisico(cv, pl.f.m2, pl.f.g, pl.f.l2, &fv);
+    err = excita_para_fisico(fin.c, nom.f.m2, nom.f.g, nom.f.l2, &fr);   /* l2 do ini (c_c = 1/2 não dá l2) */
+    printf("l2 do ini: %s", err ? err : "");
+    if (!err)
+        printf("L1 %.5f (%.5f)  l2 %.5f (%.5f)  I2 %.4e (%.4e)  mu2 %.4e (%.4e)  Tc %.2e  período %.4f s",
+               fr.L1, fv.L1, fr.l2, fv.l2, fr.I2, fv.I2, fr.mu2, fv.mu2, fr.Tc, fr.periodo);
+    printf("\n");
     printf("(entre parênteses, a planta verdadeira)\n");
     return 0;
 }

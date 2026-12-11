@@ -9,8 +9,8 @@
  * O pêndulo não precisa estar parado no início (a regressão é da equação, não de uma resposta a partir do
  * repouso): os ensaios seguem um atrás do outro, com o braço voltando ao meio entre eles.
  *
- * l2: o termo centrífugo (c_c) é o menos excitado com o pêndulo embaixo. Se ele varia pouco entre os ensaios
- * (< L2_DISP), l2 = 2 c_c g / c_g; senão fica o l2 em uso (só c_c depende dele: c_g, c_a e c_v ficam exatos). */
+ * l2: fica o em uso. Com β = I2 + m2 l2² (= δ, 11/12/2026) o termo centrífugo vale c_c = 1/2 para qualquer l2:
+ * ele só confere o modelo (c_c longe de 0,5 = modelo errado ou ensaio ruim). */
 #include "excitacao.h"
 
 #include "controle.h"
@@ -29,7 +29,6 @@
 #define A_LIM 150.0f    /* pico de θ̈1 [rad/s²]: a metade do A_MAX (o motor perdia passos com 250) */
 #define V_LIM 15.0f     /* pico de dθ1 [rad/s] (V_MAX 25) */
 #define MARGEM 0.15f    /* do limite de software [rad] */
-#define L2_DISP 0.15    /* dispersão relativa máxima de c_c entre ensaios para usar o l2 da regressão */
 #define DEC_MS 10       /* gravação a cada 10 ms (EXC_TS) */
 
 typedef struct {
@@ -60,7 +59,6 @@ static const char *vai(float alvo)
     return espera_mov(20);
 }
 
-static double rel(double d, double v) { return v != 0 ? fabs(d / v) : 1e9; }
 
 const char *excitacao_roda(int n)
 {
@@ -127,22 +125,17 @@ const char *excitacao_roda(int n)
                  c[0], fin.disp[0], c[1], fin.disp[1], excita_ca(c), hypot(fin.disp[2], fin.disp[3]), c[4],
                  fin.disp[4], c[5], fin.disp[5], excita_atraso_ms(c));
 
-    bool l2_reg = m >= 2 && rel(fin.disp[1], c[1]) < L2_DISP;
     excita_fisico fr;
-    e = excita_para_fisico(c, m2, g, l2_reg ? -1 : f0[1], &fr);
-    if (e && l2_reg) {                                  // l2 da regressão inviável: tenta com o em uso
-        l2_reg = false;
-        e = excita_para_fisico(c, m2, g, f0[1], &fr);
-    }
+    e = excita_para_fisico(c, m2, g, f0[1], &fr);       // l2 em uso: c_c (= 1/2) não depende dele
     if (e) return e;
     saida_printf("período %.4f s (modelo em uso %.4f s); zero do θ2 %+.4f rad (%+.2f°, só informativo: o -calibra "
                  "corrige); atrito seco Tc ≈ %.2e N·m (sim.tc2); o atrito se divide entre c_v e c_s (os dois juntos "
                  "são o que vale)\n",
                  fr.periodo, 2 * M_PI / wn, fr.zero, fr.zero * 180 / M_PI, fr.Tc);
-    saida_printf("[fisico] identificado (m2 = %.5f fixo; l2 %s):\n  L1  = %.5f   (em uso %.5f, %+.1f%%)\n"
+    saida_printf("[fisico] identificado (m2 = %.5f fixo; l2 mantido, c_c %.3f contra 0,5 do modelo):\n  L1  = %.5f   (em uso %.5f, %+.1f%%)\n"
                  "  l2  = %.5f   (em uso %.5f, %+.1f%%)\n  I2  = %.4e (em uso %.4e, %+.1f%%)\n"
                  "  mu2 = %.4e (em uso %.4e, %+.1f%%)\n",
-                 m2, l2_reg ? "da regressão" : "mantido: c_c variou muito entre os ensaios", fr.L1, f0[0],
+                 m2, c[1], fr.L1, f0[0],
                  100 * (fr.L1 / f0[0] - 1), fr.l2, f0[1], 100 * (fr.l2 / f0[1] - 1), fr.I2, f0[2],
                  100 * (fr.I2 / f0[2] - 1), fr.mu2, f0[3], 100 * (fr.mu2 / f0[3] - 1));
     s_fis[0] = fr.L1, s_fis[1] = fr.l2, s_fis[2] = fr.I2, s_fis[3] = fr.mu2;

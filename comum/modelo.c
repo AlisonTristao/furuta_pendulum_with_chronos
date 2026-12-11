@@ -6,7 +6,7 @@ modelo modelo_de_fisico(fisico f, double Ts, double vmax)
 {
     modelo m = {0};
     m.alpha = f.I1 + f.m2 * f.L1 * f.L1;
-    m.beta = f.m2 * f.l2 * f.l2;
+    m.beta = f.I2 + f.m2 * f.l2 * f.l2;   /* = δ: haste fina (inércia axial ~0), I2 entra no sin²θ2 da inércia do braço */
     m.gamma = f.m2 * f.L1 * f.l2;
     m.delta = f.I2 + f.m2 * f.l2 * f.l2;
     m.eta = f.m2 * f.g * f.l2;

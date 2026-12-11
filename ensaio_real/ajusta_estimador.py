@@ -27,7 +27,7 @@ def le_fisico(ini):
     cp.read(ini, encoding="utf-8")
     f = {k: float(v) for k, v in cp["fisico"].items()}
     de = f["i2"] + f["m2"] * f["l2"] ** 2
-    return dict(de=de, be=f["m2"] * f["l2"] ** 2, ga=f["m2"] * f["l1"] * f["l2"], et=f["m2"] * f["g"] * f["l2"],
+    return dict(de=de, be=de, ga=f["m2"] * f["l1"] * f["l2"], et=f["m2"] * f["g"] * f["l2"],
                 mu2=f["mu2"])
 
 

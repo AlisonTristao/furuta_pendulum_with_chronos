@@ -25,6 +25,17 @@ sucesso do swing-up, tempo de subida, rms, tempo de cálculo e memória.
 - acados usa Levenberg-Marquardt 10 (com 1 o QP falha) e HPIPM com 200 iterações; recomeço a frio se o QP falha.
 - O texto do artigo foi tirado do repositório (fica fora daqui); os commits recentes só mexiam em figuras/tabelas.
 
+## Correção do modelo: β = I2 + m2 l2² (11/12/2026)
+- Antes β = m2 l2² (35 % menor): faltava o I2 da haste no sin²θ2 da inércia do braço. Agora β = δ (`comum/modelo.c`).
+  Vale para o CHRONOS, o acados (β é parâmetro em tempo de execução: não precisa regerar), a planta simulada, o
+  estimador e a identificação (`excita`: c_c = 1/2 não dá mais o l2; fica o l2 em uso).
+- Validação nos ensaios reais de 01/12 (`ensaio_real/valida_beta.py`): previsão de θ2 a 0,2 s na subida erra 22,5° →
+  18,6°; c_c medido 0,53 e 0,57 (antigo 0,37, novo 0,50).
+- Sim (32 sementes): compara.py refeito, os dois sobem 32/32 (CHRONOS captura 1,58 s, rms 1,56°; acados 1,78 s,
+  1,95°). Planta realista com β certo (furuta.ini como está, N6): controlador com β novo captura em 1,67 s, 94 % no
+  topo, 1 queda; com β antigo 2,32 s, 89 %, 3 quedas. Na planta simples o rms de equilíbrio piorou (0,46° → 1,56°,
+  sim biestável). Falta: ensaio no pêndulo real e refazer as figuras do artigo.
+
 ## Pendências (ver `PLANO.md`)
 1. `simulacao/comparacao.ini` único fixando N, pesos, Ts e limites para os dois solvers (hoje espalhado entre
    `comum/acados/gera.py` e `comum/furuta.ini`).

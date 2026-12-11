@@ -401,8 +401,8 @@ const char *excita_para_fisico(const double c[EXC_NP], double m2, double g, doub
     double cg = c[0], cc = c[1], ca = excita_ca(c);
     if (!(cg > 1)) return "c_g <= 0: o pêndulo não oscilou como pêndulo";
     if (!(ca > 0)) return "c_a <= 0: o braço não acoplou no pêndulo (sinal do encoder ou do motor?)";
-    f->l2_da_regressao = !(l2_fixo > 0);
-    f->l2 = f->l2_da_regressao ? 2 * cc * g / cg : l2_fixo;
+    (void)cc;   /* c_c = 1/2 (β = δ): não depende de l2 */
+    f->l2 = l2_fixo;
     if (!(f->l2 > 0.01 && f->l2 < 0.5)) return "l2 fora de 1..50 cm";
     f->J = g * f->l2 / cg;
     f->L1 = ca * g / cg;

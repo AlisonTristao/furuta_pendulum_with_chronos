@@ -11,7 +11,9 @@ typedef struct {
     double I1_real, mu1_real;   /* braço REAL (motor + braço + eixo do pêndulo, sem m2): só para o torque do motor */
 } fisico;
 
-/* Parâmetros agrupados (eq. 9) + Ts e o limite de velocidade usado em f_ρ. */
+/* Parâmetros agrupados (eq. 9) + Ts e o limite de velocidade usado em f_ρ.
+ * β = I2 + m2 l2² (= δ), não m2 l2²: com o pêndulo inclinado θ2, a haste soma (I2 + m2 l2²) sin²θ2 à inércia do
+ * braço (a inércia dela em torno do próprio eixo é ~0). Corrigido em 11/12/2026; antes β = m2 l2² (35 % menor). */
 typedef struct {
     double alpha, beta, gamma, delta, eta, mu1, mu2, Ts, vmax;
     double alpha_r, mu1_r;   /* braço real: alpha_r = I1_real + m2 L1² (torque que o motor de passo faz) */
