@@ -144,7 +144,7 @@ def fig_estados_xy(nome, series, ref, th2_ticks, th2_lim, ncol, ref_label='Refer
     ax[1].set_ylabel(r'$\theta_2$ [rad]')
     ax[2].set_ylabel(r'$u$ [N\,m]')
     ax[2].set_xlabel('Time [s]')
-    for a, tt in zip(ax, ('(a)', '(b)', '(c)')):
+    for a, tt in zip(ax, ('(a) Arm angular position', '(b) Pendulum angular position', '(c) Virtual torque')):
         painel(a, tt)
     ax[0].set_ylim(-2, 2); ax[0].set_yticks([-2, 0, 2])
     pi_ticks(ax[1], th2_ticks); ax[1].set_ylim(*th2_lim)
