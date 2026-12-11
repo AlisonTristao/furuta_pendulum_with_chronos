@@ -289,8 +289,35 @@ def ensaios():
     return R, rep
 
 
+ARQ_EXP = os.path.join(DADOS, 'exp_dados_usados.mat')
+
+
+def dados_exp():
+    """Com os .mat brutos (repositório furuta-chronos-acados), refaz dados/exp_dados_usados.mat;
+    sem eles, usa só esse arquivo (assim a pasta funciona sozinha, por exemplo no Overleaf)."""
+    if os.path.isfile(os.path.join(EXP, 'runs.csv')):
+        R, rep = ensaios()
+        from scipy.io import savemat
+        savemat(ARQ_EXP, {
+            **{f'rep_{k}': dict(t=rep[k]['t'], theta1=rep[k]['th1'], theta2=rep[k]['th2'], u=rep[k]['u'],
+                                t_calc_ms=rep[k]['tc'], round=rep[k]['rnd'], capture_s=rep[k]['cap'],
+                                duracao=rep[k]['dur']) for k in ARMS},
+            **{f'tc_all_{k}': np.concatenate([z['tc'] for z in R if z['arm'] == k]) for k in ARMS},
+            'n_rodadas': len(R), 'fonte': 'furuta-chronos-acados/experiments/data/final (04/12/2026)'},
+            do_compression=True)
+    else:
+        print('  sem os .mat brutos: usando', os.path.basename(ARQ_EXP))
+    M = loadmat(ARQ_EXP, simplify_cells=True)
+    rep = {k: dict(t=np.asarray(M[f'rep_{k}']['t'], float), th1=np.asarray(M[f'rep_{k}']['theta1'], float),
+                   th2=np.asarray(M[f'rep_{k}']['theta2'], float), u=np.asarray(M[f'rep_{k}']['u'], float),
+                   tc=np.asarray(M[f'rep_{k}']['t_calc_ms'], float), dur=float(M[f'rep_{k}']['duracao']))
+           for k in ARMS}
+    tc_all = {k: np.asarray(M[f'tc_all_{k}'], float) for k in ARMS}
+    return rep, tc_all, int(M['n_rodadas'])
+
+
 def f_exp():
-    R, rep = ensaios()
+    rep, tc_all, n_rod = dados_exp()
     ser = [(LAB[a], COR[a], LS[a], (rep[a]['t'], rep[a]['th1']), (rep[a]['t'], rep[a]['th2']),
             (rep[a]['t'], rep[a]['u'])) for a in ARMS]
     e = rep['esp32']
@@ -303,18 +330,9 @@ def f_exp():
     a = [(LAB[k], COR[k], LS[k], rep[k]['t'], rep[k]['tc']) for k in ARMS]
     b = []
     for k in ARMS:
-        tc = np.sort(np.concatenate([z['tc'][np.isfinite(z['tc'])] for z in R if z['arm'] == k]))
-        F = np.arange(1, len(tc) + 1) / len(tc)
-        b.append((COR[k], LS[k], tc, F))
-    fig_tempo('exp_timing', [(l, c, s, t, np.asarray(y)) for l, c, s, t, y in a], b,
-              rf'(b) Distribution of $t_c$ over all {len(R)} runs', 2)
-    # guarda os dados usados (rodadas representativas e t_c de todas) para não depender do outro repositório
-    from scipy.io import savemat
-    savemat(os.path.join(DADOS, 'exp_dados_usados.mat'), {
-        **{f'rep_{k}': dict(t=rep[k]['t'], theta1=rep[k]['th1'], theta2=rep[k]['th2'], u=rep[k]['u'],
-                            t_calc_ms=rep[k]['tc'], round=rep[k]['rnd'], capture_s=rep[k]['cap']) for k in ARMS},
-        **{f'tc_all_{k}': np.concatenate([z['tc'] for z in R if z['arm'] == k]) for k in ARMS},
-        'fonte': EXP}, do_compression=True)
+        tc = np.sort(tc_all[k][np.isfinite(tc_all[k])])
+        b.append((COR[k], LS[k], tc, np.arange(1, len(tc) + 1) / len(tc)))
+    fig_tempo('exp_timing', a, b, rf'(b) Distribution of $t_c$ over all {n_rod} runs', 2)
 
 
 if __name__ == '__main__':
