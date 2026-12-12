@@ -25,15 +25,13 @@ simulacao/obj_f/
 ensaio_real/*.exe
 ensaio_real/*.csv
 ensaio_real/ensaios/
-lixeira/pc_csv/
 
 # Editor
 .vscode/
 
 # Gerado pelo CMake do firmware
 firmware/components/furuta/furuta_ini.c
-simulacao/resultados/csv/
-simulacao/resultados/csv_serial/
+simulacao/resultados/
 
 # Simulação em C para as figuras do artigo (CSVs brutos, ~15 MB; refazer com rodar.py)
 artigo_figuras/simulacao_c/csv/

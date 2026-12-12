@@ -8,7 +8,8 @@
 static void padroes(config *c)
 {
     /* pêndulo real com as peças novas (01/12/2026): L1, m2, l2 medidos, I2 do ident (ver furuta.ini); I1 e mu1 =
-     * braço virtual do artigo. O pêndulo do artigo (ICIT 27) está em artigo.ini. */
+     * braço virtual do artigo. O modelo do artigo CHRONOS (LPVS27) está em
+     * artigo_figuras/simulacao_c/rodar.py (ART). */
     c->f = (fisico){.m2 = 0.0133, .L1 = 0.073, .l2 = 0.084, .I1 = 0.005, .I2 = 3.30e-05,
                     .mu1 = 0.001, .mu2 = 1.4094e-04, .g = 9.81, .I1_real = 2.6e-4, .mu1_real = 0};
     c->mpc = mpc_config_artigo();

@@ -8,7 +8,7 @@ código do controlador roda no simulador do PC e no firmware.
 A operação é pelo [TraceView](https://github.com/AlisonTristao/TraceView): comandos num terminal e gráficos ao vivo,
 pelo protocolo BTP numa única USB.
 
-![Ensaio real contra a simulação](ensaio_real/resultados/real_vs_sim.png)
+![Ensaios reais de 11/12/2026: embarcado x PC](ensaio_real/resultados/2026-12-11_embarcado_vs_pc.png)
 
 ---
 
@@ -147,7 +147,7 @@ cmake -S firmware/extern/acados -B firmware/extern/acados/build -G "MinGW Makefi
 cmake --build firmware/extern/acados/build --target install
 python -m venv .venv && .venv/Scripts/pip install -e firmware/extern/acados/interfaces/acados_template
 .venv/Scripts/python comum/acados/gera.py --N 6      # o mesmo Np do furuta.ini
-cd simulacao && mingw32-make sim_acados.exe analise_planos.exe
+cd simulacao && mingw32-make sim_acados.exe
 sim_acados.exe furuta.ini saida.csv mpc.solver=acados
 ```
 
@@ -157,7 +157,7 @@ No firmware, `ini -set mpc.solver=acados` troca o solver (o código gerado entra
 Resultado na simulação (N6, 16 sementes, 15 s): o acados sobe em 9/16, o CHRONOS em 16/16; quando sobe, os dois
 capturam em ~0,6 s e equilibram igual (100% no topo, rms θ2 ~2,4°). Resolver o NLP mais exatamente piora (5
 iterações SQP: 7/16 não sobem, 10: 8/16, 20: 11/16): com estágios de até 0,25 s o NLP exato tem mínimos locais com o
-pêndulo embaixo. O `analise_planos.exe` mostra isso passo a passo: o plano do CHRONOS, avaliado no modelo exato, é
+pêndulo embaixo. Uma análise passo a passo (`analise_planos.c`, apagado em 12/12/2026; está no histórico do git) mostrou que o plano do CHRONOS, avaliado no modelo exato, é
 mais caro que o do acados e passaria do topo (o qLPV superestima a subida), mas é esse plano agressivo, corrigido pela
 realimentação, que injeta energia. Com estágios mais curtos (N12 ou mais) o acados sobe 8/8.
 
@@ -313,7 +313,7 @@ lido pelo simulador. Cada chave tem um comentário com a origem do valor e os te
 - `[ensaio]`: Ts, duração, modo (swing-up ou só equilíbrio), impulso inicial, estimador, compensação do atraso.
 - `[sim]`: só o simulador (planta calibrada nos ensaios reais, atrito seco, ruído, atraso).
 
-[simulacao/artigo.ini](simulacao/artigo.ini) tem o pêndulo e a configuração do artigo.
+O modelo e o problema do artigo CHRONOS (LPVS27) estão em [artigo_figuras/simulacao_c/rodar.py](artigo_figuras/simulacao_c/rodar.py) (`ART`) e em `CUSTO`/`PLANTA` de [simulacao/compara.py](simulacao/compara.py).
 
 ## Simulador no PC
 
@@ -327,8 +327,8 @@ make                                        # sim.exe (double) e sim_f.exe (floa
 ```
 
 Com `ensaio.embarcado = 1`, o simulador reproduz o firmware (atraso fixo de um período, mesmo `controlador.c`). A
-simulação é sensível às condições iniciais: compare configurações com várias sementes usando
-[simulacao/sim_estat.py](simulacao/sim_estat.py). [ensaio_real/graficos.py](ensaio_real/graficos.py) plota um CSV. [ensaio_real/regressao.py](ensaio_real/regressao.py)
+simulação é sensível às condições iniciais: compare configurações com várias sementes (ver
+[artigo_figuras/simulacao_c/rodar.py](artigo_figuras/simulacao_c/rodar.py)). [ensaio_real/graficos.py](ensaio_real/graficos.py) plota um CSV. [ensaio_real/regressao.py](ensaio_real/regressao.py)
 ajusta os parâmetros físicos a partir de ensaios reais.
 
 ## Organização do código
@@ -343,13 +343,11 @@ comum/                 controlador em C99, compartilhado PC/firmware
   config.c             leitura do .ini
   furuta.ini           configuração (embutida no firmware, lida pelo PC)
   acados/              gera.py + código gerado do acados (o do firmware)
-simulacao/             CHRONOS x acados com o mesmo custo (sim.c, analise_planos.c, mede_heap.c, sim_estat.py)
+simulacao/             CHRONOS x acados com o mesmo custo (sim.c, compara.py, mede_heap.c)
   acados_N40/          acados gerado com N40 uniforme (gera.py --N 40)
-  chronos_canonico/    referência do CHRONOS original (ver PLANO.md)
 ensaio_real/           pêndulo real pelo PC: ext_ctl.c, ensaio_ext.py, baixa_ensaio.py, figuras, regressão
 ensaios/               .mat dos ensaios reais
-artigo/                texto do artigo
-lixeira/               o que saiu da organização (não compila com o resto)
+artigo_figuras/        figuras do artigo CHRONOS (LPVS27); simulação para refazer em MATLAB (SIMULACAO_MATLAB.md)
 firmware/
   src/main.cpp         a camada TraceKit: comandos, tópicos, ligação com o TraceView
   components/furuta/   núcleo em C: malha de 1 kHz, motor, encoder, homing, ensaio, bench, ident, operações
@@ -363,6 +361,19 @@ Para mexer na comunicação, só se edita o `main.cpp`. Para mexer no controle, 
 
 ## Resultados
 
-Ensaios reais de swing-up (30 s cada) em [ensaio_real/resultados/metricas_swingup.md](ensaio_real/resultados/metricas_swingup.md).
-Com estimador e compensação de 20 ms, o pêndulo sobe em ~2-6 s e fica 97-100% do tempo no topo, com RMS de θ2 entre
-0,6° e 1,5°. Sem eles, o controle ficava agressivo (4-9°, com quedas frequentes).
+- Artigo CHRONOS (LPVS27): figuras e dados em [artigo_figuras/](artigo_figuras/) (ver o `LEIAME.md`). A simulação da
+  Seç. 4 vai ser refeita em MATLAB: roteiro em [artigo_figuras/SIMULACAO_MATLAB.md](artigo_figuras/SIMULACAO_MATLAB.md).
+- Ensaios reais de 11/12/2026 (modelo do `furuta -excita`, β = I2 + m2 l2²): [ensaio_real/resultados/](ensaio_real/resultados/)
+  (`2026-12-11_*`). Com o modelo novo, 95% e 97% do tempo no topo, sem quedas.
+
+## Pendências
+
+1. Refazer a simulação do artigo em MATLAB ([artigo_figuras/SIMULACAO_MATLAB.md](artigo_figuras/SIMULACAO_MATLAB.md)),
+   decidindo antes o atrito da planta simulada (1,2e-4 ou 3e-4).
+2. CHRONOS canônico gerado pelo MATLAB Coder, como mais um solver no `sim` (também precisa de um PC com MATLAB).
+3. Mesmo tratamento das restrições `a_max`/`tau_max` nos dois solvers (duras no CHRONOS em C, suaves no acados).
+
+## Armadilhas já conhecidas
+
+- A sintonia feita só em simulação falhou 3 vezes no pêndulo real (o motor de passo perde passos): validar sempre no real.
+- Os `.exe` são gerados pelo `make`; não são fonte.

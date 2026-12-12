@@ -26,10 +26,6 @@ all: sim.exe sim_f.exe
 sim_acados.exe: sim.c $(NUCLEO) $(AC_SRC) $(HDRS)
 	$(CC) $(CFLAGS) $(AC_INC) -o $@ sim.c $(NUCLEO) $(AC_SRC) $(AC_LIB) $(LDLIBS)
 
-# análise: plano do CHRONOS x solução do acados no custo do NLP exato, no mesmo estado (analise_planos.c)
-analise_planos.exe: analise_planos.c $(NUCLEO) $(AC_SRC) $(HDRS)
-	$(CC) $(CFLAGS) $(AC_INC) -o $@ analise_planos.c $(NUCLEO) $(AC_SRC) $(AC_LIB) $(LDLIBS)
-
 # acados com outro N (gerado à parte para não mexer no do firmware):
 #   ../.venv/Scripts/python ../comum/acados/gera.py --N 40 --saida acados_N40
 #   mingw32-make sim_acados_N40.exe   (o ext_ctl_acados_N40.exe fica no ../ensaio_real)
