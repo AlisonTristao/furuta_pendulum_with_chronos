@@ -7,9 +7,15 @@ finais vêm do MATLAB (ver artigo_figuras/SIMULACAO_MATLAB.md). Não tem as esti
     cd simulacao && mingw32-make sim.exe sim_acados_N40.exe      (uma vez)
     python artigo_figuras/simulacao_c/rodar.py [n_sementes=16] [filtro=chronos,acados]
 
-Roda uma simulação por vez (em paralelo os tempos sobem de 3 a 6 vezes; NPAR=8 só para os estados), nas duas
-plantas: atrito viscoso do pêndulo 1,2e-4 (o do artigo) e 3e-4 (= o do modelo do NMPC). Grava os CSVs em
-csv/ (ignorado pelo git) e o resumo em resumo.json. Depois: python exporta_plota.py.
+    python artigo_figuras/simulacao_c/rodar.py 16 chronos,acados nmpc3e-4_planta1.2e-4   (outro caso)
+
+Roda uma simulação por vez (em paralelo os tempos sobem de 3 a 6 vezes; NPAR=8 só para os estados). Casos (atrito
+viscoso do pêndulo no modelo do NMPC e na planta simulada):
+  medido_1.17e-4         o padrão desde 12/12: o valor identificado no teste multiseno (Seç. 3.3), nos dois
+  nmpc3e-4_planta1.2e-4  como no artigo submetido: NMPC com 3e-4 (sintonia) e planta com 1,2e-4; o braço satura
+                         em θ1 e o pêndulo passa do topo
+  nmpc3e-4_planta3e-4    os dois com 3e-4
+Grava os CSVs em csv/ (ignorado pelo git) e o resumo em resumo.json. Depois: python exporta_plota.py.
 """
 import os, sys, subprocess, json
 from concurrent.futures import ThreadPoolExecutor
@@ -25,9 +31,14 @@ import graficos as G  # noqa: E402
 TMP = os.path.join(AQUI, 'csv'); os.makedirs(TMP, exist_ok=True)
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 16
 FILTRO = sys.argv[2] if len(sys.argv) > 2 else 'chronos,acados'
+SO_CASO = sys.argv[3] if len(sys.argv) > 3 else 'medido_1.17e-4'
 
-ART = {'fisico.L1': '0.073', 'fisico.I2': '3.30e-5', 'fisico.mu2': '3e-4'}   # modelo do artigo (01/12)
-PLANTAS = {'mu2_1.2e-4': {'sim.mu2_planta': '1.2e-4'}, 'mu2_3e-4': {'sim.mu2_planta': '3e-4'}}
+ART = {'fisico.L1': '0.073', 'fisico.I2': '3.30e-5'}   # modelo do artigo (01/12)
+CASOS = {   # atrito do NMPC (fisico.mu2) e da planta simulada (sim.mu2_planta)
+    'medido_1.17e-4': {'fisico.mu2': '1.17e-4', 'sim.mu2_planta': '1.17e-4'},
+    'nmpc3e-4_planta1.2e-4': {'fisico.mu2': '3e-4', 'sim.mu2_planta': '1.2e-4'},
+    'nmpc3e-4_planta3e-4': {'fisico.mu2': '3e-4', 'sim.mu2_planta': '3e-4'},
+}
 SOLVERS = {   # max_iter 100 como no CHRONOS do MATLAB (furuta_config.m)
     'chronos_iter': ('sim.exe', {'mpc.solver': 'chronos', 'mpc.l_max': '5', 'mpc.max_iter': '100'}),
     'chronos_warm': ('sim.exe', {'mpc.solver': 'chronos', 'mpc.l_max': '1', 'mpc.max_iter': '100'}),
@@ -39,7 +50,7 @@ SOLVERS = {   # max_iter 100 como no CHRONOS do MATLAB (furuta_config.m)
 def roda(sol, pl, s):
     exe, ext = SOLVERS[sol]
     csv = os.path.join(TMP, f'{sol}_{pl}_{s:02d}.csv')
-    kv = {**C.CUSTO, **C.PLANTA, **ART, **PLANTAS[pl], **ext}
+    kv = {**C.CUSTO, **C.PLANTA, **ART, **CASOS[pl], **ext}
     args = [os.path.join(SIM, exe), C.INI, csv, 'ensaio.duracao=15', f'sim.semente={s}']
     args += [f'{k}={v}' for k, v in kv.items()]
     r = subprocess.run(args, cwd=SIM, capture_output=True, text=True, encoding='utf-8', errors='replace')
@@ -55,11 +66,12 @@ def roda(sol, pl, s):
 
 
 if __name__ == '__main__':
-    res = {}
+    arq = os.path.join(AQUI, 'resumo.json')
+    res = json.load(open(arq)) if os.path.exists(arq) else {}   # acumula: rodar um caso não apaga os outros
     for sol in SOLVERS:
         if not any(f in sol for f in FILTRO.split(',')):
             continue
-        for pl in PLANTAS:
+        for pl in [SO_CASO]:
             with ThreadPoolExecutor(int(os.environ.get('NPAR', '1'))) as ex:
                 R = list(ex.map(lambda s: roda(sol, pl, s), range(1, N + 1)))
             R = [r for r in R if r]
@@ -78,5 +90,5 @@ if __name__ == '__main__':
                        nit=float(np.nanmean([r['nit'] for r in R])))
             res[f'{sol}_{pl}'] = lin
             print(json.dumps(lin), flush=True)
-    with open(os.path.join(AQUI, 'resumo.json'), 'w') as f:
+    with open(arq, 'w') as f:
         json.dump(res, f, indent=1)

@@ -1,6 +1,6 @@
 """CSVs do rodar.py (csv/) -> .mat no formato de artigo_figuras/dados -> figuras com o MESMO código do artigo
 (figuras_artigo.py), para as duas plantas. Saída: <planta>/dados/*.mat, <planta>/out/*.png|pdf e
-comparacao_<figura>.png (artigo | mu2 1,2e-4 | mu2 3e-4). Só as figs. 5, 7 e 8: o simulador em C não tem Taylor nem
+comparacao_<figura>.png (artigo | NMPC 3e-4 e planta 1,2e-4 | atrito medido 1,17e-4 nos dois). Só as figs. 5, 7 e 8: o simulador em C não tem Taylor nem
 grava as normas de P_k da fig. 6.
 
     python artigo_figuras/simulacao_c/exporta_plota.py
@@ -71,7 +71,7 @@ def salva(pasta, nome, cs):
     savemat(os.path.join(pasta, nome + '.mat'), {f'c{i:02d}': c for i, c in enumerate(cs)}, do_compression=True)
 
 
-PLANTAS = ['mu2_1.2e-4', 'mu2_3e-4']
+PLANTAS = ['nmpc3e-4_planta1.2e-4', 'medido_1.17e-4']   # casos do rodar.py (os dois da comparação)
 for pl in PLANTAS:
     R = {s: runs(s, pl) for s in EST}
     caps = {s: {k: captura(D) for k, D in R[s].items()} for s in EST}
@@ -99,8 +99,8 @@ for n in ['sim_methods_states', 'sim_chronos_acados_states', 'sim_chronos_acados
     alto = n != 'sim_chronos_acados_timing'
     f, ax = plt.subplots(1, 3, figsize=(18, 7.8 if alto else 6.2), dpi=110)
     for a, p, t in [(ax[0], ORIG_OUT, 'Artigo (MATLAB)'),
-                    (ax[1], os.path.join(AQUI, PLANTAS[0], 'out'), r'Simulador em C, atrito da planta 1,2e-4 (= artigo)'),
-                    (ax[2], os.path.join(AQUI, PLANTAS[1], 'out'), r'Simulador em C, atrito da planta 3e-4 (= NMPC)')]:
+                    (ax[1], os.path.join(AQUI, PLANTAS[0], 'out'), r'C: NMPC 3e-4, planta 1,2e-4 (artigo submetido)'),
+                    (ax[2], os.path.join(AQUI, PLANTAS[1], 'out'), r'C: NMPC e planta com 1,17e-4 (atrito medido)')]:
         a.imshow(im.imread(os.path.join(p, n + '.png'))); a.set_title(t, fontsize=12, usetex=False); a.axis('off')
     f.tight_layout(); f.savefig(os.path.join(AQUI, f'comparacao_{n}.png')); plt.close(f)
     print('ok comparacao', n)
