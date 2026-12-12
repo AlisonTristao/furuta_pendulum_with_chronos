@@ -8,7 +8,9 @@ function exporta_dados_artigo(raiz_vini, destino)
 %               (make_paper_figures) gerados.
 %   destino   : pasta de saída, por exemplo artigo_figuras/dados_mu2_1.2e-4. Recebe os 4 .mat das figuras de
 %               simulação, figs. 5 a 8 (sim_methods_states, sim_methods_timing, sim_chronos_acados_states,
-%               sim_chronos_acados_timing), que o figuras_artigo.py lê com FIG_DADOS=<destino>.
+%               sim_chronos_acados_timing), que o figuras_artigo.py lê com FIG_DADOS=<destino>, e a
+%               subpasta brutos/ com a cópia de results/comparison.mat, paper_figures_data.mat,
+%               comparison.md e comparison.tex (os dados completos da simulação).
 %
 %   Cada .mat tem structs c00, c01, ... com x, y, axes (painel, 1 = de cima), label, color, width e dashes,
 %   o mesmo formato das curvas extraídas dos PDFs (extrair.py). A corrida mostrada é a mesma do
@@ -24,6 +26,16 @@ P = load(fullfile(raiz_vini, 'results', 'paper_figures_data.mat'));
 R = D.R; seeds = D.seeds;
 j = find(seeds == P.seed, 1);
 fprintf('semente mostrada: %d\n', P.seed);
+
+% dados brutos: no repositório do Vinícius, results/ é ignorado pelo git (foi assim que os do artigo se
+% perderam). Copia para destino/brutos, que entra no commit deste repositório.
+brutos = fullfile(destino, 'brutos');
+if ~exist(brutos, 'dir'), mkdir(brutos); end
+for f = {'comparison.mat', 'paper_figures_data.mat', 'comparison.md', 'comparison.tex'}
+    src = fullfile(raiz_vini, 'results', f{1});
+    if exist(src, 'file'), copyfile(src, brutos); else, warning('não achei %s', src); end
+end
+fprintf('dados brutos copiados para %s\n', brutos);
 
 % rótulos, cores e estilos iguais aos do artigo (figuras_artigo.py)
 SOL = '[] 0'; TRA = '[ 6 3.6 ] 0'; PON = '[ .6 1.8 ] 0';

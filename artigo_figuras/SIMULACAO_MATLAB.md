@@ -51,9 +51,10 @@ Responda em português do Brasil. Antes de mudar código ou o artigo, explique o
    Na fig. 6(b), os limites do eixo das normas são fixos (1300 a 1600); ajustar em `f_sim_metodos_tempo` se os
    dados novos saírem disso.
 7. Comparar com as figuras atuais (`out/`) e com as do simulador em C (`simulacao_c/`). Mostrar à usuária.
-8. Guardar os brutos para não perder de novo: copiar `comparison.mat`, `paper_figures_data.mat`,
-   `comparison.md` e `comparison.tex` para a pasta `dados_matlab_<...>/` deste repositório e fazer commit
-   (pedir antes). No repositório do Vinícius, não fazer push sem a usuária pedir.
+8. Guardar os dados para não perder de novo: o `exporta_dados_artigo` já copia `comparison.mat`,
+   `paper_figures_data.mat`, `comparison.md` e `comparison.tex` para `dados_matlab_<...>/brutos/`. Fazer commit da
+   pasta `dados_matlab_<...>/` inteira, com os brutos, na branch `main` deste repositório (pedir antes). No
+   repositório do Vinícius, não fazer push sem a usuária pedir.
 
 ## O que muda no artigo depois (só com o OK da usuária)
 
