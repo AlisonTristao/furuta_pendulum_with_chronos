@@ -43,3 +43,8 @@ Figuras (precisa de matplotlib e de LaTeX no PATH; use o `.venv` do repositório
     .venv\Scripts\python.exe artigo_figuras\figuras_artigo.py
 
 O caminho dos ensaios reais pode ser trocado pela variável `FURUTA_EXP`.
+
+## Simulação refeita (figs. 5 a 8)
+
+Roteiro para refazer a simulação em MATLAB e trocar as figs. 5 a 8: `SIMULACAO_MATLAB.md`.
+Prévia no simulador em C deste repositório, com as duas plantas: `simulacao_c/` (`comparacao_*.png`).

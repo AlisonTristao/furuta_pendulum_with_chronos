@@ -17,8 +17,8 @@ from matplotlib.lines import Line2D
 from scipy.io import loadmat
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
-DADOS = os.path.join(AQUI, 'dados')
-OUT = os.path.join(AQUI, 'out')
+DADOS = os.environ.get('FIG_DADOS', os.path.join(AQUI, 'dados'))   # outra pasta de dados (ex.: simulação refeita)
+OUT = os.environ.get('FIG_OUT', os.path.join(AQUI, 'out'))
 EXP = os.environ.get('FURUTA_EXP', r'C:\git\furuta-chronos-acados\experiments\data\final')
 os.makedirs(OUT, exist_ok=True)
 
@@ -336,9 +336,13 @@ def f_exp():
 
 
 if __name__ == '__main__':
-    f_validacao()
+    import sys
+    so_sim = 'sim' in sys.argv[1:]   # python figuras_artigo.py sim: só as figuras de simulação (figs. 5 a 8)
+    if not so_sim:
+        f_validacao()
     f_sim_metodos_estados()
     f_sim_metodos_tempo()
     f_sim_chronos_acados_estados()
     f_sim_chronos_acados_tempo()
-    f_exp()
+    if not so_sim:
+        f_exp()
