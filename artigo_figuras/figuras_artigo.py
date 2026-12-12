@@ -128,7 +128,19 @@ def series_sim(nome):
     return out, ref
 
 
-def fig_estados_xy(nome, series, ref, th2_ticks, th2_lim, ncol, ref_label='Reference', tfim=15.0):
+def th2_eixo(x2s):
+    """Eixo do θ2: de -π a π; se alguma curva passa disso, abre até o múltiplo de π seguinte."""
+    v = np.concatenate([np.asarray(x, float).ravel() for x in x2s])
+    v = v[np.isfinite(v)]
+    lo = min(-1, int(np.floor(v.min() / np.pi + 0.1))); hi = max(1, int(np.ceil(v.max() / np.pi - 0.1)))
+    ticks = list(range(lo, hi + 1))
+    if len(ticks) > 5:
+        ticks = [k for k in ticks if k % 2 == 0 or k == lo]
+    folga = 0.1 * np.pi
+    return ticks, (min(lo * np.pi, v.min()) - folga, max(hi * np.pi, v.max()) + folga)
+
+
+def fig_estados_xy(nome, series, ref, ncol, ref_label='Reference', tfim=15.0):
     fig, ax = plt.subplots(3, 1, figsize=(W, 3.0), sharex=True,
                            gridspec_kw=dict(hspace=0.42, top=0.95, bottom=0.11, left=0.135, right=0.95))
     hs = []
@@ -147,6 +159,7 @@ def fig_estados_xy(nome, series, ref, th2_ticks, th2_lim, ncol, ref_label='Refer
     for a, tt in zip(ax, ('(a) Arm angular position', '(b) Pendulum angular position', '(c) Virtual torque')):
         painel(a, tt)
     ax[0].set_ylim(-2, 2); ax[0].set_yticks([-2, 0, 2])
+    th2_ticks, th2_lim = th2_eixo([x2 for _, _, _, _, (_, x2), _ in series])
     pi_ticks(ax[1], th2_ticks); ax[1].set_ylim(*th2_lim)
     ax[2].set_ylim(-2.75, 2.75); ax[2].set_yticks([-2, 0, 2])
     ax[2].set_xlim(0, tfim); ax[2].set_xticks(np.arange(0, tfim + 0.1, 2))
@@ -211,7 +224,7 @@ def f_validacao():
 def f_sim_metodos_estados():
     ss, ref = series_sim('sim_methods_states')
     ser = [(lab, cor, ls, (t, x1), x2, u) for lab, cor, ls, t, x1, x2, u in ss]
-    fig_estados_xy('sim_methods_states', ser, (ref['x'], ref['y']), [-1, 0, 1, 2], (-1.1 * np.pi, 2 * np.pi), 2)
+    fig_estados_xy('sim_methods_states', ser, (ref['x'], ref['y']), 2)
 
 
 def f_sim_metodos_tempo():
@@ -243,8 +256,7 @@ def f_sim_metodos_tempo():
 def f_sim_chronos_acados_estados():
     ss, ref = series_sim('sim_chronos_acados_states')
     ser = [(lab, cor, ls, (t, x1), x2, u) for lab, cor, ls, t, x1, x2, u in ss]
-    fig_estados_xy('sim_chronos_acados_states', ser, (ref['x'], ref['y']), [-1, 0, 2, 4],
-                   (-1.1 * np.pi, 4 * np.pi), 2)
+    fig_estados_xy('sim_chronos_acados_states', ser, (ref['x'], ref['y']), 2)
 
 
 def f_sim_chronos_acados_tempo():
@@ -322,10 +334,7 @@ def f_exp():
             (rep[a]['t'], rep[a]['u'])) for a in ARMS]
     e = rep['esp32']
     ref = (e['t'], np.where(e['t'] >= e['dur'] / 2, np.pi / 4, 0.0))
-    th2 = np.concatenate([rep[a]['th2'] for a in ARMS])
-    lo = int(np.floor(th2.min() / np.pi + 0.1)); hi = int(np.ceil(th2.max() / np.pi - 0.1))
-    fig_estados_xy('exp_states', ser, ref, list(range(lo, hi + 1)),
-                   (min(lo * np.pi, th2.min()), max(hi * np.pi, th2.max())), 2,
+    fig_estados_xy('exp_states', ser, ref, 2,
                    ref_label='Reference (ESP32)', tfim=float(e['t'][-1]))
     a = [(LAB[k], COR[k], LS[k], rep[k]['t'], rep[k]['tc']) for k in ARMS]
     b = []
