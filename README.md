@@ -313,7 +313,8 @@ lido pelo simulador. Cada chave tem um comentário com a origem do valor e os te
 - `[ensaio]`: Ts, duração, modo (swing-up ou só equilíbrio), impulso inicial, estimador, compensação do atraso.
 - `[sim]`: só o simulador (planta calibrada nos ensaios reais, atrito seco, ruído, atraso).
 
-O modelo e o problema do artigo CHRONOS (LPVS27) estão em [artigo_figuras/simulacao_c/rodar.py](artigo_figuras/simulacao_c/rodar.py) (`ART`) e em `CUSTO`/`PLANTA` de [simulacao/compara.py](simulacao/compara.py).
+A simulação do artigo CHRONOS (LPVS27) roda no MATLAB (ver [Resultados](#resultados)). O problema do artigo no
+simulador em C está em `CUSTO`/`PLANTA` de [simulacao/compara.py](simulacao/compara.py).
 
 ## Simulador no PC
 
@@ -327,8 +328,8 @@ make                                        # sim.exe (double) e sim_f.exe (floa
 ```
 
 Com `ensaio.embarcado = 1`, o simulador reproduz o firmware (atraso fixo de um período, mesmo `controlador.c`). A
-simulação é sensível às condições iniciais: compare configurações com várias sementes (ver
-[artigo_figuras/simulacao_c/rodar.py](artigo_figuras/simulacao_c/rodar.py)). [ensaio_real/graficos.py](ensaio_real/graficos.py) plota um CSV. [ensaio_real/regressao.py](ensaio_real/regressao.py)
+simulação é sensível às condições iniciais: compare configurações com várias sementes (`sim.semente`, como no
+[simulacao/compara.py](simulacao/compara.py)). [ensaio_real/graficos.py](ensaio_real/graficos.py) plota um CSV. [ensaio_real/regressao.py](ensaio_real/regressao.py)
 ajusta os parâmetros físicos a partir de ensaios reais.
 
 ## Organização do código
@@ -347,7 +348,7 @@ simulacao/             CHRONOS x acados com o mesmo custo (sim.c, compara.py, me
   acados_N40/          acados gerado com N40 uniforme (gera.py --N 40)
 ensaio_real/           pêndulo real pelo PC: ext_ctl.c, ensaio_ext.py, baixa_ensaio.py, figuras, regressão
 ensaios/               .mat dos ensaios reais
-artigo_figuras/        figuras do artigo CHRONOS (LPVS27); simulação para refazer em MATLAB (SIMULACAO_MATLAB.md)
+artigo_figuras/        figuras e dados do artigo CHRONOS (LPVS27); simulação MATLAB (SIMULACAO_MATLAB.md)
 firmware/
   src/main.cpp         a camada TraceKit: comandos, tópicos, ligação com o TraceView
   components/furuta/   núcleo em C: malha de 1 kHz, motor, encoder, homing, ensaio, bench, ident, operações
@@ -361,16 +362,42 @@ Para mexer na comunicação, só se edita o `main.cpp`. Para mexer no controle, 
 
 ## Resultados
 
-- Artigo CHRONOS (LPVS27): figuras e dados em [artigo_figuras/](artigo_figuras/) (ver o `LEIAME.md`). A simulação da
-  Seç. 4 vai ser refeita em MATLAB: roteiro em [artigo_figuras/SIMULACAO_MATLAB.md](artigo_figuras/SIMULACAO_MATLAB.md).
+### Simulação do artigo CHRONOS (LPVS27), Seç. 4
+
+Refeita em 14/12/2026 no MATLAB R2026b (CHRONOS gerado pelo MATLAB Coder e executado como MEX, acados v0.6.0 com
+AVX2), com o modelo do artigo atual: β = J2 + m2 l2² e μ2 = 1,16e-4 no NMPC e na planta. O μ2 vem do ajuste do
+multisseno refeito com o β novo (J2 = 2,624e-5, μ2 = 1,162e-4, fit de 91,7 % na validação). Cada controlador roda
+num processo do MATLAB só dele (rodar todos juntos atrapalhava o tempo de cálculo). São 16 sementes de 15 s, num
+i5-13400F.
+
+| | Equilibram | Subida [s] mediana (mín–máx) | t̄c / p99 / máx [ms] |
+|---|---|---|---|
+| CHRONOS frozen | 1/16 | 1,50 | 1,28 / 1,94 / 2,86 |
+| CHRONOS warm-start | 16/16 | 0,70 (0,66–1,22) | 0,22 / 1,67 / 2,23 |
+| CHRONOS Taylor | 16/16 | 2,50 (0,96–6,68) | 0,38 / 1,65 / 3,33 |
+| CHRONOS iterativo | 16/16 | 0,62 (0,62–0,64) | 0,34 / 6,28 / 8,24 |
+| acados RTI | 16/16 | 0,90 (0,90–0,90) | 0,55 / 0,93 / 2,28 |
+| acados SQP5 | 16/16 | 0,76 (0,76–0,76) | 2,41 / 3,71 / 6,16 |
+
+Nenhuma amostra passou de Ts = 20 ms. Tabela completa, o que muda no artigo e como refazer:
+[artigo_figuras/SIMULACAO_MATLAB.md](artigo_figuras/SIMULACAO_MATLAB.md). Dados brutos em
+[artigo_figuras/dados/brutos_simulacao/](artigo_figuras/dados/brutos_simulacao/) e figs. 5 a 8 em
+[artigo_figuras/out/](artigo_figuras/out/).
+
+![Simulação: CHRONOS x acados](artigo_figuras/out/sim_chronos_acados_states.png)
+
+### Ensaios reais e figuras
+
+- Figuras e dados do artigo: [artigo_figuras/](artigo_figuras/) (ver o `LEIAME.md`).
 - Ensaios reais de 11/12/2026 (modelo do `furuta -excita`, β = I2 + m2 l2²): [ensaio_real/resultados/](ensaio_real/resultados/)
   (`2026-12-11_*`). Com o modelo novo, 95% e 97% do tempo no topo, sem quedas.
 
 ## Pendências
 
-1. Refazer a simulação do artigo em MATLAB ([artigo_figuras/SIMULACAO_MATLAB.md](artigo_figuras/SIMULACAO_MATLAB.md)),
-   decidindo antes o atrito da planta simulada (1,2e-4 ou 3e-4).
-2. CHRONOS canônico gerado pelo MATLAB Coder, como mais um solver no `sim` (também precisa de um PC com MATLAB).
+1. Ensaios reais na bancada com o modelo do artigo atual (β novo, μ2 do multisseno); o `furuta.ini` entra no
+   firmware na compilação, então é preciso gravar a ESP32 de novo antes dos ensaios embarcados.
+2. Levar a simulação nova ao artigo: tabelas 2 e 3, figs. 5 a 8, texto da Seç. 4, a frase do hardware e os
+   valores do ajuste na Seç. 3.3. A fig. 4 ainda é a do ajuste antigo. Lista em [CHECKLIST_ARTIGO.md](CHECKLIST_ARTIGO.md).
 3. Mesmo tratamento das restrições `a_max`/`tau_max` nos dois solvers (duras no CHRONOS em C, suaves no acados).
 
 ## Armadilhas já conhecidas

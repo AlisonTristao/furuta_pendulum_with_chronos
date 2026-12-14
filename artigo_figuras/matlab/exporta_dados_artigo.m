@@ -6,18 +6,17 @@ function exporta_dados_artigo(raiz_vini, destino)
 %   raiz_vini : pasta do clone de github.com/viniciusmorenosanches/furuta-chronos-acados, já com
 %               results/comparison.mat (compare_chronos_acados) e results/paper_figures_data.mat
 %               (make_paper_figures) gerados.
-%   destino   : pasta de saída, por exemplo artigo_figuras/dados_mu2_1.2e-4. Recebe os 4 .mat das figuras de
+%   destino   : pasta de saída, normalmente artigo_figuras/dados. Recebe os 4 .mat das figuras de
 %               simulação, figs. 5 a 8 (sim_methods_states, sim_methods_timing, sim_chronos_acados_states,
 %               sim_chronos_acados_timing), que o figuras_artigo.py lê com FIG_DADOS=<destino>, e a
-%               subpasta brutos/ com a cópia de results/comparison.mat, paper_figures_data.mat,
-%               comparison.md e comparison.tex (os dados completos da simulação).
+%               subpasta brutos_simulacao/ com a cópia de results/comparison.mat, paper_figures_data.mat,
+%               comparison.md e table.tex (os dados completos da simulação).
 %
 %   Cada .mat tem structs c00, c01, ... com x, y, axes (painel, 1 = de cima), label, color, width e dashes,
 %   o mesmo formato das curvas extraídas dos PDFs (extrair.py). A corrida mostrada é a mesma do
 %   make_paper_figures (a semente salva em paper_figures_data.mat).
 %
-%   Escrito num PC sem MATLAB (12/12/2026), ainda não executado: na primeira execução, confira as figuras contra
-%   results/*.png do make_paper_figures.
+%   Usado em 14/12/2026 (MATLAB R2026b); as figuras bateram com as do make_paper_figures.
 
 if nargin < 2, error('uso: exporta_dados_artigo(raiz_vini, destino)'); end
 if ~exist(destino, 'dir'), mkdir(destino); end
@@ -28,8 +27,8 @@ j = find(seeds == P.seed, 1);
 fprintf('semente mostrada: %d\n', P.seed);
 
 % dados brutos: no repositório do Vinícius, results/ é ignorado pelo git (foi assim que os do artigo se
-% perderam). Copia para destino/brutos, que entra no commit deste repositório.
-brutos = fullfile(destino, 'brutos');
+% perderam). Copia para destino/brutos_simulacao, que entra no commit deste repositório.
+brutos = fullfile(destino, 'brutos_simulacao');
 if ~exist(brutos, 'dir'), mkdir(brutos); end
 for f = {'comparison.mat', 'paper_figures_data.mat', 'comparison.md', 'table.tex'}
     src = fullfile(raiz_vini, 'results', f{1});

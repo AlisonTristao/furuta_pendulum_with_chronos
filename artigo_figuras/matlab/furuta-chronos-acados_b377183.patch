@@ -1,0 +1,181 @@
+diff --git a/compare_chronos_acados.m b/compare_chronos_acados.m
+index 4452982..60d949d 100644
+--- a/compare_chronos_acados.m
++++ b/compare_chronos_acados.m
+@@ -33,6 +33,14 @@ outdir = fullfile(root, 'results');
+ if ~exist(outdir, 'dir'), mkdir(outdir); end
+ 
+ %% Solvers
++% FURUTA_LOAD_RUNS=1: tables and figures from run_separately (one MATLAB process per
++% controller, so that the solvers do not disturb each other's computation time)
++load_runs = ~isempty(getenv('FURUTA_LOAD_RUNS'));
++if load_runs
++    S = load(fullfile(outdir, 'sep', 'merged.mat'));
++    assert(isequal(S.cfg, cfg), 'results/sep/merged.mat was made with another furuta_config');
++    R = S.R; seeds = S.seeds; n_seeds = numel(seeds);
++else
+ if gen_chronos || exist('chronos_furuta_mex', 'file') ~= 3
+     chronos_furuta_codegen(cfg, 'lib', false);
+ end
+@@ -80,6 +88,7 @@ for i = 1:numel(solvers)
+     end
+     R(i).name = nm;
+ end
++end   % load_runs
+ save(fullfile(outdir, 'comparison.mat'), 'R', 'cfg', 'seeds');
+ 
+ %% Table
+diff --git a/config/furuta_config.m b/config/furuta_config.m
+index 8a8cacb..01f374c 100644
+--- a/config/furuta_config.m
++++ b/config/furuta_config.m
+@@ -25,8 +25,8 @@ phys.L1  = 0.073;      % arm: motor axis to the pendulum mid-plane [m] (measured
+ phys.m2  = 0.0133;     % pendulum mass [kg]
+ phys.l2  = 0.084;      % pivot -> centre of mass [m] (static balance)
+ phys.I2  = 3.30e-5;    % pendulum inertia [kg m^2] (free oscillation)
+-phys.mu2 = 3.0e-4;     % pendulum viscous friction IN THE MPC MODEL [N m s/rad]: a tuning value,
+-                       % higher than the identified one (plant.mu2; make_validation_figure)
++phys.mu2 = 1.16e-4;    % pendulum viscous friction [N m s/rad]: multisine fit with beta = I2 + m2 l2^2
++                       % (make_validation_figure, 14/12/2026), the same in the NMPC and the plant
+ phys.I1  = 5e-3;       % VIRTUAL arm (design parameter)
+ phys.mu1 = 1e-3;       % VIRTUAL arm
+ phys.I1_real  = 2.6e-4;% REAL arm (rotor + arm + shaft): only in the motor torque
+@@ -107,7 +107,7 @@ scenario.dist_t = Inf; scenario.dist_u = 0; scenario.dist_dur = 0;   % torque di
+ %% Simulated plant (embedded/common/planta.c)
+ plant.x0        = [0; pi; 0; 0];      % at rest, hanging down
+ plant.pert_th2  = 0.1;                % seed > 0: theta2(0) += pert*(U(0,1) - 0.5)
+-plant.mu2       = 1.2e-4;             % plant viscous friction (fitted on the real runs)
++plant.mu2       = phys.mu2;           % the same friction as the NMPC (paper, Sec. 4)
+ plant.tc2       = 0;                  % pendulum dry friction [N m] (real: ~2e-4..5e-4)
+ plant.period_delay = true;            % control input of sample k acts on [k+1, k+2] (like the ESP32)
+ plant.a_max     = 300;                % saturation of the 1 kHz firmware loop [rad/s^2]
+diff --git a/make_validation_figure.m b/make_validation_figure.m
+index 837e8b0..d5f8bff 100644
+--- a/make_validation_figure.m
++++ b/make_validation_figure.m
+@@ -101,7 +101,7 @@ k = s(1):s(2);
+ y = D.theta2(k); y = y(:);
+ v = D.dtheta1(k); v = v(:);
+ h = 0.008; a = [diff(v)/h; 0];
+-beta = ph.m2*ph.l2^2; gam = ph.m2*ph.L1*ph.l2; dl = J2 + ph.m2*ph.l2^2; eta = ph.m2*ph.g*ph.l2;
++beta = J2 + ph.m2*ph.l2^2; gam = ph.m2*ph.L1*ph.l2; dl = J2 + ph.m2*ph.l2^2; eta = ph.m2*ph.g*ph.l2;
+ f = @(z, d1, ai) [z(2); (-mu2*z(2) + 0.5*beta*d1^2*sin(2*z(1)) - eta*sin(z(1)) + gam*cos(z(1))*ai)/dl];
+ % phi = theta2 - pi: sin(theta2) = -sin(phi), cos(theta2) = -cos(phi), sin(2 theta2) = sin(2 phi)
+ z = [y(1); D.dtheta2(k(1))];
+diff --git a/model/furuta_lumped.m b/model/furuta_lumped.m
+index 24c35ac..399308b 100644
+--- a/model/furuta_lumped.m
++++ b/model/furuta_lumped.m
+@@ -1,13 +1,13 @@
+ function m = furuta_lumped(phys, vmax)
+ %FURUTA_LUMPED Lumped parameters of the Furuta pendulum (embedded/common/modelo.c).
+ %
+-%   m = FURUTA_LUMPED(phys, vmax): alpha = I1 + m2 L1^2, beta = m2 l2^2, gamma = m2 L1 l2,
++%   m = FURUTA_LUMPED(phys, vmax): alpha = I1 + m2 L1^2, beta = I2 + m2 l2^2, gamma = m2 L1 l2,
+ %   delta = I2 + m2 l2^2, eta = m2 g l2; real arm alpha_r = I1_real + m2 L1^2.
+ %   vmax: velocity saturation inside f_rho (keeps the scheduling set compact).
+ %   tc2 (pendulum dry friction) is 0 in the controller model.
+ 
+ m.alpha = phys.I1 + phys.m2*phys.L1^2;
+-m.beta  = phys.m2*phys.l2^2;
++m.beta  = phys.I2 + phys.m2*phys.l2^2;   % slender pendulum: beta = delta (paper, Sec. 2; was m2 l2^2 before 11/12)
+ m.gamma = phys.m2*phys.L1*phys.l2;
+ m.delta = phys.I2 + phys.m2*phys.l2^2;
+ m.eta   = phys.m2*phys.g*phys.l2;
+diff --git a/run_separately.m b/run_separately.m
+new file mode 100644
+index 0000000..002b0fc
+--- /dev/null
++++ b/run_separately.m
+@@ -0,0 +1,91 @@
++function run_separately(stage, k)
++%RUN_SEPARATELY Simulation study with one MATLAB process per controller.
++%
++%   Running all the controllers in the same MATLAB session disturbs the computation time
++%   (MEX files, DLLs and caches of the other solvers). This splits compare_chronos_acados
++%   into separate calls, each one in a fresh `matlab -batch`:
++%
++%     run_separately('gen')       generates the CHRONOS MEX and the two acados solvers
++%     run_separately('list')      prints the controllers, one per line (index: name)
++%     run_separately('run', k)    runs the 16 seeds of controller k only -> results/sep/<k>.mat
++%     run_separately('merge')     joins results/sep/*.mat into results/sep/merged.mat; then
++%                                 compare_chronos_acados with FURUTA_LOAD_RUNS=1 makes the
++%                                 tables and figures from it, without running anything
++%
++%   The controllers, their order, the seeds and the warm-up are the same as in
++%   compare_chronos_acados.
++
++root = setup_furuta();
++cfg  = furuta_config();
++n_seeds = 16;
++seeds = 1:n_seeds;
++sepdir = fullfile(root, 'results', 'sep');
++if ~exist(sepdir, 'dir'), mkdir(sepdir); end
++
++switch stage
++    case 'gen'
++        chronos_furuta_codegen(cfg, 'lib', false);
++        for v = acados_variants(cfg), acados_furuta_ocp(v{1}); end
++
++    case 'list'
++        nm = controller_names(cfg);
++        for i = 1:numel(nm), fprintf('%d: %s\n', i, nm{i}); end
++
++    case 'run'
++        nm = controller_names(cfg);
++        s = make_controller(cfg, k);
++        % warm-up: load the MEX file and DLLs outside the measurement
++        s.reset([0; -pi; 0; 0]);
++        s.step([0; -pi; 0; 0], zeros(4,1));
++        fprintf('%s (alone in this process): %d runs of %g s ...\n', nm{k}, n_seeds, cfg.scenario.duration);
++        for j = 1:n_seeds
++            L = sim_furuta(cfg, s, seeds(j));
++            log(j) = L; %#ok<AGROW>
++            met(j) = furuta_metrics(L); %#ok<AGROW>
++            fprintf('  seed %2d: capture %5.2f s, upright %5.1f%%, falls %2d, t_c %6.3f / %7.2f ms\n', ...
++                seeds(j), met(j).capture, met(j).upright, met(j).falls, met(j).tc_mean, met(j).tc_max);
++        end
++        name = s.name;
++        save(fullfile(sepdir, sprintf('%d.mat', k)), 'log', 'met', 'name', 'seeds', 'cfg');
++
++    case 'merge'
++        nm = controller_names(cfg);
++        R = struct('log', {}, 'met', {}, 'name', {});
++        for i = 1:numel(nm)
++            S = load(fullfile(sepdir, sprintf('%d.mat', i)));
++            assert(isequal(S.cfg, cfg), 'results/sep/%d.mat was made with another furuta_config', i);
++            assert(strcmp(S.name, nm{i}), 'results/sep/%d.mat is %s, expected %s', i, S.name, nm{i});
++            R(i).log = S.log; R(i).met = S.met; R(i).name = S.name;
++        end
++        save(fullfile(sepdir, 'merged.mat'), 'R', 'cfg', 'seeds');
++        fprintf('merged %d controllers into %s\n', numel(R), fullfile(sepdir, 'merged.mat'));
++end
++end
++
++function V = acados_variants(cfg)
++% RTI and SQP, as in compare_chronos_acados
++c2 = cfg;
++c2.acados.type = 'SQP';
++c2.acados.lm = cfg.acados.lm_sqp;
++c2.acados.name = 'furuta_sqp';
++c2.acados.label = sprintf('acados SQP%d', cfg.acados.max_iter);
++V = {cfg, c2};
++end
++
++function nm = controller_names(cfg)
++V = acados_variants(cfg);
++nm = [cellfun(@(m) ['CHRONOS ' m], ChronosFurutaNMPC.METHODS, 'UniformOutput', false), ...
++      cellfun(@(c) c.acados.label, V, 'UniformOutput', false)];
++end
++
++function s = make_controller(cfg, k)
++methods = ChronosFurutaNMPC.METHODS;
++if k <= numel(methods)
++    s = ChronosFurutaNMPC(cfg, methods{k});
++else
++    V = acados_variants(cfg);
++    cv = V{k - numel(methods)};
++    sv = acados_furuta_ocp(cv, struct('generate', false, 'build', false));
++    s = AcadosFurutaNMPC(cv, sv);
++end
++end

@@ -1,75 +1,70 @@
-# Refazer a simulação do artigo (Seç. 4, figs. 5 a 8) num PC com MATLAB
+# Simulação do artigo (Seç. 4, figs. 5 a 8) no MATLAB
 
-Roteiro para um PC com MATLAB e Claude Code. Escrito em 12/12/2026.
-Responda em português do Brasil. Antes de mudar código ou o artigo, explique o que vai fazer e espere o "sim".
+Refeita em 14/12/2026. Os dados estão em `dados/` (figs. 5 a 8) e `dados/brutos_simulacao/` (tudo), e as figuras
+em `out/`.
 
-## Por que refazer
+## O que foi feito
 
-- Os dados brutos da simulação do artigo (`results/comparison.mat` e `results/paper_figures_data.mat` do
-  repositório do Vinícius) se perderam: estão no `.gitignore` e nunca foram versionados. As figs. 5 a 8 atuais
-  foram extraídas dos PDFs vetoriais antigos (ver `LEIAME.md`).
-- Os tempos de cálculo (fig. 8, Tabelas 2 e 3) precisam ser medidos de novo num PC com MATLAB, no mesmo setup
-  do artigo. O simulador em C deste repositório (`simulacao_c/`) reproduz os estados, mas não os tempos
-  (outro código do CHRONOS, outro PC, acados sem AVX2): os tempos dele saem de 2 a 4 vezes maiores.
-- **Atrito do pêndulo (decidido em 12/12):** o NMPC e a planta simulada usam o valor identificado no teste
-  multiseno, μ2 = 1,17e-4 N·m·s/rad (Seç. 3.3; fit de 92 %). No artigo submetido o NMPC usava 3e-4 (sintonia) e a
-  planta 1,2e-4. Com essa diferença, o braço saturava em θ1 e o pêndulo passava do topo (nenhum solver subia
-  direto). Com 1,17e-4 nos dois, todos sobem direto (ver `simulacao_c/comparacao_*.png`).
-- **Os ensaios reais também vão ser refeitos com μ2 = 1,17e-4 no NMPC** (o mesmo controlador da simulação).
-  O `furuta.ini` entra no firmware na compilação: gravar a ESP32 de novo antes dos ensaios embarcados.
+- **Código:** [furuta-chronos-acados](https://github.com/viniciusmorenosanches/furuta-chronos-acados) no commit
+  `b377183`, com o patch `matlab/furuta-chronos-acados_b377183.patch`. O patch não foi enviado ao repositório do
+  Vinícius; aplique com `git apply`. Ele faz o seguinte:
+  - β = J2 + m2 l2², como na Seç. 2 do artigo (`model/furuta_lumped.m` e o ajuste em `make_validation_figure.m`);
+  - μ2 = 1,16e-4 no NMPC, e a planta herda o mesmo valor (`config/furuta_config.m`);
+  - `run_separately.m`: um processo do MATLAB por controlador. Rodar todos na mesma sessão atrapalhava o tempo de
+    cálculo;
+  - `compare_chronos_acados.m`: com `FURUTA_LOAD_RUNS=1`, faz as tabelas e as figuras com os resultados separados.
+- **Ajuste do multisseno refeito com o β novo** (`make_validation_figure`, rodadas 1 e 2; a 3 valida):
+  J2 = 2,624e-5 kg·m², **μ2 = 1,162e-4 N·m·s/rad**, fit de 91,7 % na validação. Com o β antigo eram 2,91e-5,
+  1,17e-4 e 92 %. O NMPC usa o J2 = 3,30e-5 da oscilação livre, que não depende do β, e o μ2 do multisseno.
+- **Configuração:** a do texto do artigo (Seç. 4). N = 40, Ts = 20 ms, Q = diag(10, 100, 10, 1), R_Δ = 750,
+  |u| ≤ 2,5, |θ1| ≤ 1,46, |dθ| ≤ 25, a_max = 300 e τ_max = 0,41 suaves. Planta com os mesmos parâmetros do NMPC,
+  sem atrito seco. 15 s, degrau de 45° em 7,5 s, θ2(0) = π ± 0,05 rad, 16 sementes.
+- **Máquina:** Intel Core i5-13400F, 32 GB, Windows 11 Pro, MATLAB R2026b Update 3, MinGW-w64 GCC 16.2 (WinLibs),
+  `-O3 -march=native`, acados v0.6.0 com BLASFEO X64_INTEL_HASWELL (AVX2), CasADi 3.7.0.
 
-## Passo a passo
+## Resultados (16 sementes)
 
-1. Clonar os dois repositórios:
-   - `git clone https://github.com/AlisonTristao/furuta_pendulum_with_chronos` (este; só para as figuras);
-   - `git clone https://github.com/viniciusmorenosanches/furuta-chronos-acados` (a simulação MATLAB).
-2. No repositório do Vinícius: instalar o acados (`acados/install_acados.m`) e rodar `setup_furuta`.
-   Precisa de compilador C para MEX (`mex -setup C`).
-3. Pôr o atrito medido no repositório do Vinícius (ainda não está lá; perguntar à usuária se é para commitar):
-   - `config/furuta_config.m`: `phys.mu2 = 1.17e-4` (NMPC) e `plant.mu2 = 1.17e-4` (planta), e atualizar os
-     comentários ("identificado no teste multiseno, igual no NMPC e na planta");
-   - `embedded/common/furuta.ini`: `mu2 = 1.17e-04` (para os ensaios reais).
-4. Com o PC parado (sem outros programas pesados, na tomada, plano de energia de alto desempenho), rodar
-   no MATLAB, nesta ordem:
+| | Equilibram | Subida [s] mediana (mín–máx) | No topo [%] | RMS θ2 [°] | t̄c / mediana / p99 / máx [ms] | Iter. externas / internas |
+|---|---|---|---|---|---|---|
+| CHRONOS frozen | 1/16 | 1,50 | 7 | 0,16 | 1,28 / 1,48 / 1,94 / 2,86 | 1 / 83,8 |
+| CHRONOS warm-start | 16/16 | 0,70 (0,66–1,22) | 100 | 0,16 | 0,22 / 0,17 / 1,67 / 2,23 | 1 / 14,9 |
+| CHRONOS Taylor | 16/16 | 2,50 (0,96–6,68) | 100 | 0,18 | 0,38 / 0,17 / 1,65 / 3,33 | 1 / 26,5 |
+| CHRONOS iterativo | 16/16 | 0,62 (0,62–0,64) | 100 | 0,16 | 0,34 / 0,18 / 6,28 / 8,24 | 1,18 / 22,2 |
+| acados RTI | 16/16 | 0,90 (0,90–0,90) | 100 | 0,16 | 0,55 / 0,53 / 0,93 / 2,28 | 1 / 10,3 |
+| acados SQP5 | 16/16 | 0,76 (0,76–0,76) | 100 | 0,16 | 2,41 / 2,36 / 3,71 / 6,16 | 5 / 49,8 |
 
-       compare_chronos_acados    % 16 sementes x todos os solvers -> results/comparison.mat, comparison.md/.tex
-       make_paper_figures        % corrida representativa e normas de P_k -> results/paper_figures_data.mat
+Nenhuma amostra passou de Ts. Rodada representativa das figuras: semente 3.
 
-5. Exportar para o formato das figuras do artigo (no MATLAB, com `artigo_figuras/matlab` no path):
+O que muda em relação ao artigo submetido:
 
-       exporta_dados_artigo('<clone do Vinícius>', '<este repo>/artigo_figuras/dados_matlab_mu2_1.17e-4')
+- o frozen equilibra 1/16, não 5/16;
+- o iterativo continua o mais rápido e repetível, mas sobe em 0,62 s, não 1,52 s;
+- o acados RTI não passa mais do topo (sobe em 0,90 s em todas as sementes), então a frase sobre as voltas a mais
+  tem de sair;
+- o Taylor fica mais lento e espalhado que o warm-start;
+- o RMS no topo é ~0,16° em todos, porque a planta é igual ao modelo e não tem ruído; ele não diferencia mais os
+  métodos;
+- o CHRONOS é ~2,5× (warm-start) e ~1,6× (iterativo) mais rápido que o RTI na média, e 7 a 11× mais rápido que o
+  SQP. No p99, o iterativo (6,3 ms) fica acima do RTI (0,9 ms);
+- a frase do hardware (Core 7 240H) passa a ser a do PC acima.
 
-   Na primeira vez, conferir as figuras geradas contra `results/*.png` do `make_paper_figures`
-   (o `exporta_dados_artigo.m` foi escrito sem MATLAB à mão).
-6. Fazer as figuras com o mesmo script do artigo (Python com matplotlib e LaTeX no PATH):
+## Como refazer
 
-       cd artigo_figuras
-       set FIG_DADOS=dados_matlab_mu2_1.17e-4
-       set FIG_OUT=out_matlab_mu2_1.17e-4
-       python figuras_artigo.py sim
+1. Clonar o código e as dependências (README do furuta-chronos-acados), no commit fixo, e aplicar o patch:
 
-   Na fig. 6(b), os limites do eixo das normas são fixos (1300 a 1600); ajustar em `f_sim_metodos_tempo` se os
-   dados novos saírem disso.
-7. Comparar com as figuras atuais (`out/`) e com as do simulador em C (`simulacao_c/`). Mostrar à usuária.
-8. Guardar os dados para não perder de novo: o `exporta_dados_artigo` já copia `comparison.mat`,
-   `paper_figures_data.mat`, `comparison.md` e `comparison.tex` para `dados_matlab_<...>/brutos/`. Fazer commit da
-   pasta `dados_matlab_<...>/` inteira, com os brutos, na branch `main` deste repositório (pedir antes). No
-   repositório do Vinícius, não fazer push sem a usuária pedir.
+       git clone https://github.com/viniciusmorenosanches/furuta-chronos-acados
+       git -C furuta-chronos-acados checkout b377183
+       git -C furuta-chronos-acados apply <este repo>/artigo_figuras/matlab/furuta-chronos-acados_b377183.patch
 
-## O que muda no artigo depois (só com o OK da usuária)
+2. MATLAB R2026b com MATLAB Coder e Control System Toolbox. Para o `mex`, o MinGW-w64 do WinLibs funciona
+   (o MATLAB avisa que a versão não é a oficial): `MW_MINGW64_LOC` apontando para a pasta `mingw64`. No MATLAB,
+   `setup_furuta; install_acados` (compila o acados com o CMake do WinLibs e baixa o CasADi).
+3. Com o PC parado, rodar no Git Bash `VINI=<clone> bash artigo_figuras/matlab/bateria_separada.sh`, que faz o
+   codegen, roda os 6 controladores (cada um num processo), junta os resultados e faz as tabelas e as figuras.
+   Leva ~5 min.
+4. Exportar e plotar (no MATLAB, depois no Python):
 
-- Figs. 5 a 8 (trocar os PDFs em `img/` no Overleaf).
-- Tabelas 2 e 3 (números do `comparison.md`).
-- O texto que cita os tempos e os swing-ups da Seç. 4, inclusive a frase de que o acados RTI dá voltas a mais.
-  As frases sobre o atrito já foram trocadas em 12/12 (em azul: `\AZUL{}` novo, `\AZULRMV{}` removido). Os
-  trechos que dependem da simulação nova têm um `% NOTA: revisar depois da simulacao com mu2 = 1.17e-4`.
-- Regras do .tex: texto novo em `\REV{}`, texto preto removido em `\RMV{}`; texto vermelho removido é apagado.
+       exporta_dados_artigo('<clone>', '<este repo>/artigo_figuras/dados')
+       .venv\Scripts\python.exe artigo_figuras\figuras_artigo.py sim
 
-## Arquivos
-
-| Arquivo | O que é |
-|---|---|
-| `matlab/exporta_dados_artigo.m` | `comparison.mat` + `paper_figures_data.mat` -> .mat das figs. 5 a 8 |
-| `figuras_artigo.py` | figuras do artigo; `FIG_DADOS`/`FIG_OUT` trocam as pastas; `sim` faz só as de simulação |
-| `simulacao_c/rodar.py` | mesma simulação no simulador em C (prévia; não tem frozen nem Taylor); casos de atrito em `CASOS` |
-| `simulacao_c/exporta_plota.py` | CSVs do C -> .mat -> figuras e comparações lado a lado |
+O ajuste do multisseno é o `make_validation_figure` (só os dados gravados; não precisa do acados).

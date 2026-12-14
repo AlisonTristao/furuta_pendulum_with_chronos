@@ -1,6 +1,6 @@
 # Checklist do artigo CHRONOS (LPVS27) — o que falta
 
-Estado em 11/12/2026, depois da revisão do texto no Overleaf (projeto `LPVS27_Furuta_CHRONOS`).
+Estado em 14/12/2026 (simulações refeitas); revisão do texto no Overleaf em 11/12 (projeto `LPVS27_Furuta_CHRONOS`).
 Origem: `Checklists - artigo CHRONOS.txt` (comentários do revisor). Mudanças no artigo ficam em vermelho:
 `\REV{...}` para texto novo, `\RMV{...}` para texto removido.
 
@@ -18,8 +18,11 @@ https://github.com/viniciusmorenosanches/furuta-chronos-acados (ramos `main` e `
 - [ ] Na placa, `ini -show` com `beta_I2 = 1` — só faz sentido se a chave 0/1 for criada.
 
 ### Validação do modelo
-- [ ] Rodar o `make_validation_figure` de novo com o β novo (reajustar J2 e μ2 do multisine).
-- [ ] Ver se o μ2 de sintonia (3e-4) ainda faz sentido (o `-excita` deu μ2 = 9,1e-5).
+- [x] Rodar o `make_validation_figure` de novo com o β novo (14/12): J2 = 2,624e-5, μ2 = 1,162e-4, fit de 91,7 %
+      na rodada de validação (antes: 2,91e-5, 1,17e-4, 92 %). Falta trocar no texto da Seç. 3.3.
+- [x] μ2 de sintonia (3e-4): abandonado. O NMPC e a planta simulada usam o μ2 do multisseno (1,16e-4).
+- [ ] Fig. 4: refazer com o ajuste novo (`results/model_validation.eps` do `make_validation_figure`; a de
+      `artigo_figuras/dados` foi extraída do PDF antigo).
 - [ ] (opcional) Figura do replay do swing-up (real × modelo antigo × modelo novo), painel (c) na validação.
 
 ### Ensaios na planta real (β novo × antigo, alternando no mesmo dia)
@@ -30,10 +33,13 @@ https://github.com/viniciusmorenosanches/furuta-chronos-acados (ramos `main` e `
 - [ ] Decidir se a campanha nova substitui a de 04/12 ou se entram as duas.
 - Feito em 11/12, só com o β novo: embarcado 95–100 % no topo; CHRONOS no PC 66–100 % (ver commits de 11/12).
 
-### Simulações (MATLAB, seção 4) — precisa de PC com MATLAB
-- [ ] `furuta_config.m`: curso do braço igual ao real (±1,25 no MPC, 1,35 no limite de software) e atrito seco
-      tc2 = 2e-4.
-- [ ] Rodar de novo `compare_chronos_acados` e `make_paper_figures` (tabelas 2 e 3, figs. 4 a 7).
+### Simulações (MATLAB, seção 4)
+- [x] Configuração como no texto do artigo (14/12), não como o item antigo daqui: curso de 1,46 rad, planta com os
+      parâmetros do NMPC (μ2 = 1,16e-4) e sem atrito seco (tc2 = 0).
+- [x] Rodar de novo `compare_chronos_acados` e `make_paper_figures` (14/12, i5-13400F, um processo do MATLAB por
+      controlador): dados e figs. 5 a 8 em `artigo_figuras/`, resultados no README. Falta levar ao artigo:
+      tabelas 2 e 3, figs. 5 a 8 no `img/`, texto da Seç. 4 (frozen 1/16, RTI sem overshoot, tempos) e a frase do
+      hardware.
 - [ ] Rodar também com o horizonte reduzido, para ver se bate com o real (~0,6 s).
 - [ ] acados: mais passos de RK4 ou IRK, sem LM e com warm start; ver se o overshoot do RTI muda.
 - [~] Conferir as contagens de linhas da tabela 4 — ver abaixo.
