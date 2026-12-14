@@ -242,7 +242,7 @@ def f_sim_metodos_tempo():
     painel(ax[0], '(a) Computational time per sample')
     for c in b:
         plot_c(ax[1], c, LW_X)
-    ax[1].set_xlim(0, 4); ax[1].set_xticks(range(5)); ax[1].set_ylim(1300, 1600); ax[1].set_yticks([1300, 1400, 1500, 1600])
+    ax[1].set_xlim(0, 4); ax[1].set_xticks(range(5)); ax[1].set_ylim(1300, 1650); ax[1].set_yticks([1300, 1400, 1500, 1600])
     ax[1].set_xlabel('Time [s]'); ax[1].set_ylabel(r'$\|P_k\|_2,\ \|\hat{P}_k\|_2$')
     painel(ax[1], r'(b) Scheduling trajectory norms (first 4 s)')
     hk = [Line2D([], [], color='k', lw=LW_X), Line2D([], [], color='k', ls=DASH, lw=LW_X)]

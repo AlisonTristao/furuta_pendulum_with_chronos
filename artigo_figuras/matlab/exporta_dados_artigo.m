@@ -31,7 +31,7 @@ fprintf('semente mostrada: %d\n', P.seed);
 % perderam). Copia para destino/brutos, que entra no commit deste repositório.
 brutos = fullfile(destino, 'brutos');
 if ~exist(brutos, 'dir'), mkdir(brutos); end
-for f = {'comparison.mat', 'paper_figures_data.mat', 'comparison.md', 'comparison.tex'}
+for f = {'comparison.mat', 'paper_figures_data.mat', 'comparison.md', 'table.tex'}
     src = fullfile(raiz_vini, 'results', f{1});
     if exist(src, 'file'), copyfile(src, brutos); else, warning('não achei %s', src); end
 end
