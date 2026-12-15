@@ -64,6 +64,13 @@ def main():
         # ini -reset antes: a placa guarda todo ini -set da sessão para o -ext_cfg, e um por ensaio estoura a lista
         pede("ini -reset")
         print(pede(f"ini -set ensaio.duracao={a.duracao:g}").strip().splitlines()[0])
+    # O [fisico] da placa volta no ext_cfg e o ext_ctl o aplica POR CIMA dos pares (14/12: depois do ini -reset os
+    # braços do PC rodaram com o I2/mu2 do firmware, não com os pares). Então os fisico.* vão também para a placa.
+    for p in a.pares:
+        if p.startswith("fisico."):
+            r = pede(f"ini -set {p}").strip()
+            if "success" not in r and "ok:" not in r:
+                sys.exit(f"ini -set {p} falhou: {r}")
     if not a.sem_home:
         print(pede("furuta -home").strip().splitlines()[0])
         for _ in range(60):

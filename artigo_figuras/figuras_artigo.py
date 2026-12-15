@@ -3,8 +3,8 @@
 Fontes dos dados:
   - Simulação e validação (figs. 4 a 8): curvas extraídas dos PDFs vetoriais originais (extrair.py),
     em dados/<figura>.mat (+ .json com eixos, ticks e erro de calibração).
-  - Ensaios reais (figs. 9 e 10): .mat brutos do repositório furuta-chronos-acados
-    (experiments/data/final, 04/12/2026, β antigo), mesma escolha de rodada do make_experiment_figures.m.
+  - Ensaios reais (figs. 9 e 10): .mat brutos da campanha de 14/12/2026 (ensaios/campanha/2026-12-14),
+    mesma escolha de rodada do make_experiment_figures.m (subida mais perto da mediana).
 
     python figuras_artigo.py   ->  out/<figura>.pdf (vetorial) e out/<figura>.png (prévia)
 """
@@ -19,7 +19,8 @@ from scipy.io import loadmat
 AQUI = os.path.dirname(os.path.abspath(__file__))
 DADOS = os.environ.get('FIG_DADOS', os.path.join(AQUI, 'dados'))   # outra pasta de dados (ex.: simulação refeita)
 OUT = os.environ.get('FIG_OUT', os.path.join(AQUI, 'out'))
-EXP = os.environ.get('FURUTA_EXP', r'C:\git\furuta-chronos-acados\experiments\data\final')
+# campanha da Seç. 5 refeita em 14/12/2026 (ensaio_real/campanha/run_campaign.py, J2/mu2 do furuta -ident de 14/12)
+EXP = os.environ.get('FURUTA_EXP', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ensaios', 'campanha', '2026-12-14'))
 os.makedirs(OUT, exist_ok=True)
 
 # ---------------- padrão único ----------------
@@ -185,14 +186,17 @@ def fig_tempo(nome, serie_a, cdf_b, titulo_b, ncol, ymax_a=30):
         a.axhline(TS_MS, **TS)
         a.text(1.012, TS_MS, r'$T_s$', ha='left', va='center', fontsize=FS_LEG,
                transform=matplotlib.transforms.blended_transform_factory(a.transAxes, a.transData))
+    # (b) com t_c no eixo y, como em (a) (15/12/2026): curva de quantis, fração das amostras no x
     b = ax[1]
     for cor, ls, x, F in cdf_b:
-        b.plot(x, F, color=cor, ls=ls, lw=LW_CDF)
-    b.set_xscale('log'); b.set_xlim(0.1, 30); log_ticks(b.xaxis)
-    b.set_ylim(0, 1.02); b.set_yticks([0, 0.5, 1]); b.set_yticklabels(['0', '0.5', '1'])
-    b.axvline(TS_MS, **TS)
-    b.text(TS_MS * 1.07, 0.5, r'$T_s$', ha='left', va='center', fontsize=FS_LEG)
-    b.set_xlabel(r'$t_c$ [ms]'); b.set_ylabel('Fraction of samples')
+        b.plot(F, x, color=cor, ls=ls, lw=LW_CDF)
+    b.set_yscale('log'); b.set_ylim(0.1, ymax_a); log_ticks(b.yaxis)
+    b.set_xlim(0, 1.0); b.set_xticks([0, 0.25, 0.5, 0.75, 1]); b.set_xticklabels(['0', '0.25', '0.5', '0.75', '1'])
+    if ymax_a > TS_MS:
+        b.axhline(TS_MS, **TS)
+        b.text(1.012, TS_MS, r'$T_s$', ha='left', va='center', fontsize=FS_LEG,
+               transform=matplotlib.transforms.blended_transform_factory(b.transAxes, b.transData))
+    b.set_xlabel('Fraction of samples'); b.set_ylabel(r'$t_c$ [ms]')
     painel(b, titulo_b)
     fig.align_ylabels(ax)
     legenda_topo(ax[0], [h for h, _ in hs], [l for _, l in hs], ncol)
@@ -212,9 +216,10 @@ def f_validacao():
     h2 = ax[1].plot(mod['x'], mod['y'], color=mod['color'], ls=DASH, lw=LW_X)[0]
     ax[0].set_ylabel(r'$\theta_1$ [rad]'); ax[1].set_ylabel(r'$\theta_2-\pi$ [rad]')
     ax[1].set_xlabel('Time [s]')
-    painel(ax[0], '(a) Arm (input)'); painel(ax[1], r'(b) Pendulum (fit 92\%)')
-    ax[0].set_ylim(-1, 0.2); ax[0].set_yticks([-1, -0.5, 0])
-    ax[1].set_ylim(-0.6, 0.6); ax[1].set_yticks([-0.5, 0, 0.5])
+    fit = loadmat(os.path.join(DADOS, 'model_validation.mat'), squeeze_me=True).get('fit', 92)
+    painel(ax[0], '(a) Arm (input)'); painel(ax[1], rf'(b) Pendulum (fit {float(fit):.0f}\%)')
+    ax[0].set_ylim(-1, 0.4); ax[0].set_yticks([-1, -0.5, 0])
+    ax[1].set_ylim(-0.8, 0.8); ax[1].set_yticks([-0.5, 0, 0.5])
     ax[1].set_xlim(0, float(arm['x'].max())); ax[1].set_xticks(np.arange(0, 10.1, 2))
     fig.align_ylabels(ax)
     legenda_topo(ax[0], [h1, h2], ['Measured', 'Model'], 2)
@@ -287,16 +292,13 @@ def ensaios():
         R.append(dict(arm=r['arm'], rnd=int(r['round']), cap=float(r['capture_s']), t=np.asarray(S['t'], float),
                       th1=np.asarray(S['theta1'], float), th2=th2, u=np.asarray(S['u'], float),
                       tc=np.asarray(S['t_calc_ms'], float), dur=dur))
-    # Rodadas da figura original do artigo (identificadas comparando com as curvas do PDF, erro ~3e-4 rad).
-    # O critério "subida mais perto da mediana" com os valores do runs.csv escolheria outras em 2 casos
-    # (empates e arredondamento do furuta_metrics.m), por isso ficam fixas aqui.
-    REP = {'esp32': 1, 'chronos_pc6': 1, 'chronos_pc': 1, 'acados_pc': 2}
+    # rodada representativa: a subida mais perto da mediana do braço (critério do make_experiment_figures.m);
+    # empate -> a primeira rodada
     rep = {}
     for arm in ARMS:
-        q = [z for z in R if z['arm'] == arm]
-        caps = np.array([z['cap'] for z in q])
-        med = np.median(caps[np.isfinite(caps)])
-        rep[arm] = [z for z in q if z['rnd'] == REP[arm]][0]
+        q = [z for z in R if z['arm'] == arm and np.isfinite(z['cap'])]
+        med = np.median([z['cap'] for z in q])
+        rep[arm] = min(q, key=lambda z: (abs(z['cap'] - med), z['rnd']))
         print(f"  rodada {arm}: {rep[arm]['rnd']} (subida {rep[arm]['cap']:.2f} s, mediana {med:.2f} s)")
     return R, rep
 
@@ -315,7 +317,7 @@ def dados_exp():
                                 t_calc_ms=rep[k]['tc'], round=rep[k]['rnd'], capture_s=rep[k]['cap'],
                                 duracao=rep[k]['dur']) for k in ARMS},
             **{f'tc_all_{k}': np.concatenate([z['tc'] for z in R if z['arm'] == k]) for k in ARMS},
-            'n_rodadas': len(R), 'fonte': 'furuta-chronos-acados/experiments/data/final (04/12/2026)'},
+            'n_rodadas': len(R), 'fonte': 'ensaios/campanha/2026-12-14 (14/12/2026)'},
             do_compression=True)
     else:
         print('  sem os .mat brutos: usando', os.path.basename(ARQ_EXP))

@@ -26,20 +26,46 @@ index 4452982..60d949d 100644
  
  %% Table
 diff --git a/config/furuta_config.m b/config/furuta_config.m
-index 8a8cacb..01f374c 100644
+index 8a8cacb..37a2133 100644
 --- a/config/furuta_config.m
 +++ b/config/furuta_config.m
-@@ -25,8 +25,8 @@ phys.L1  = 0.073;      % arm: motor axis to the pendulum mid-plane [m] (measured
+@@ -21,12 +21,12 @@ function cfg = furuta_config()
+ %   solvers are regenerated (CHRONOS codegen and acados code) from this struct.
+ 
+ %% Physical parameters (embedded/common/furuta.ini [fisico])
+-phys.L1  = 0.073;      % arm: motor axis to the pendulum mid-plane [m] (measured)
++phys.L1  = 0.07148;    % arm: effective, furuta -excita 11/12/2026 (measured 0.073); = ESP32 [fisico]
  phys.m2  = 0.0133;     % pendulum mass [kg]
  phys.l2  = 0.084;      % pivot -> centre of mass [m] (static balance)
- phys.I2  = 3.30e-5;    % pendulum inertia [kg m^2] (free oscillation)
+-phys.I2  = 3.30e-5;    % pendulum inertia [kg m^2] (free oscillation)
 -phys.mu2 = 3.0e-4;     % pendulum viscous friction IN THE MPC MODEL [N m s/rad]: a tuning value,
 -                       % higher than the identified one (plant.mu2; make_validation_figure)
-+phys.mu2 = 1.16e-4;    % pendulum viscous friction [N m s/rad]: multisine fit with beta = I2 + m2 l2^2
-+                       % (make_validation_figure, 14/12/2026), the same in the NMPC and the plant
++phys.I2  = 2.750e-5;   % pendulum inertia [kg m^2] (free oscillation, furuta -ident 14/12/2026, 5 runs)
++phys.mu2 = 1.113e-4;   % pendulum viscous friction [N m s/rad]: free oscillation 14/12/2026 (5 runs; before: multisine 1.16e-4)
++                       % the same in the NMPC and the plant
  phys.I1  = 5e-3;       % VIRTUAL arm (design parameter)
  phys.mu1 = 1e-3;       % VIRTUAL arm
  phys.I1_real  = 2.6e-4;% REAL arm (rotor + arm + shaft): only in the motor torque
+@@ -36,8 +36,8 @@ phys.g   = 9.81;
+ %% Shared optimisation problem
+ mpc.Ts  = 0.02;                 % [s]
+ mpc.N   = 40;                   % horizon (0.8 s, uniform step)
+-mpc.Q   = [10 100 10 1];        % diagonal of the state cost 1/2||x - ref||^2_Q
+-mpc.Rdu = 750;                  % cost 1/2 Rdu du^2
++mpc.Q   = [10 100 10 1];        % (article Sec. 4 = ESP32 since 14/12/2026) diagonal of the state cost 1/2||x - ref||^2_Q
++mpc.Rdu = 750;                  % (article = ESP32) cost 1/2 Rdu du^2
+ mpc.Ru_lqr = 1;                 % R of the terminal-cost DLQR (P from dlqr(A0,B0,diag(Q),Ru_lqr))
+ mpc.u_min = -2.5;  mpc.u_max = 2.5;      % virtual torque, hard
+ mpc.du_min = -10;  mpc.du_max = 10;      % change of u per sample, hard
+@@ -97,7 +97,7 @@ scenario.theta1_ref  = 0;
+ scenario.t_step      = 7.5;               % 45 degree step of the theta1 reference at half time
+ scenario.theta1_step = 45*pi/180;
+ scenario.side        = -1;                % swing-up through the -pi side (mirror of +pi)
+-scenario.kick_a      = 15;                % initial open-loop kick [rad/s^2]: +a, then -a
++scenario.kick_a      = 50;                % (= ESP32, 14/12/2026; before 15) initial open-loop kick [rad/s^2]: +a, then -a
+ scenario.kick_ms     = 300;               % total kick duration [ms]
+ scenario.delay_comp  = 0.02;              % predicts the state 20 ms ahead (1-period delay)
+ scenario.estimator   = true;              % dtheta2 estimated with the model and the applied theta1''
 @@ -107,7 +107,7 @@ scenario.dist_t = Inf; scenario.dist_u = 0; scenario.dist_dur = 0;   % torque di
  %% Simulated plant (embedded/common/planta.c)
  plant.x0        = [0; pi; 0; 0];      % at rest, hanging down

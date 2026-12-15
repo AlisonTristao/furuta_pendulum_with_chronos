@@ -252,7 +252,11 @@ int main(int argc, char **argv)
         for (char *tok = strtok(ec, ";"); tok; tok = strtok(NULL, ";"))
             if (config_arg(&cfg, tok)) fprintf(stderr, "ext_cfg: não aplicou %s\n", tok);
     }
+    /* degrau de θ1 na metade da duração (sim.degrau_graus), como o firmware faz no ensaio embarcado
+     * (embarcado.c: config_degrau_sim). Faltava aqui: até 14/12 os ensaios pelo PC não tinham o degrau. */
+    config_degrau_sim(&cfg);
     config_imprime(&cfg);
+    printf("degrau de θ1: %+.3f rad em t = %.2f s\n", cfg.e.theta1_degrau, cfg.e.t_degrau);
     /* wait_ms curto: a partida leva pelo menos 1 s (pêndulo parado embaixo) */
     snprintf(ped, sizeof(ped), "{\"id\":%d,\"op\":\"command\",\"device\":\"%s\",\"text\":\"furuta -ext\",\"wait_ms\":300}\n",
              id, disp);

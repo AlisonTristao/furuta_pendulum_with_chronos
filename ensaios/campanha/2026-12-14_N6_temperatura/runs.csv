@@ -1,0 +1,2 @@
+round,arm,file,capture_s,upright_pct,rms_t2_deg,falls,tc_mean_ms,tc_max_ms,samples,time
+13,chronos_pc6,r13_chronos_pc6_232716.mat,0.680,100.0,0.945,0,0.450,1.893,750,232716

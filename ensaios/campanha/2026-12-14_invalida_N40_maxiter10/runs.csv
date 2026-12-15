@@ -1,0 +1,4 @@
+round,arm,file,capture_s,upright_pct,rms_t2_deg,falls,tc_mean_ms,tc_max_ms,samples,time
+1,esp32,r01_esp32_220315.mat,0.700,100.0,0.754,0,10.977,17.095,750,220315
+1,chronos_pc6,r01_chronos_pc6_220426.mat,0.680,100.0,0.907,0,0.420,1.613,750,220426
+1,chronos_pc,r01_chronos_pc_220537.mat,nan,nan,nan,nan,3.338,5.844,57,220537

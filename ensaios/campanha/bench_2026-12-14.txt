@@ -1,0 +1,611 @@
+===== firmware default (N6, variable step)
+fisico.I2=2.750e-05 ; fisico.mu2=1.113e-04 ; mpc.Q=10 100 10 1 ; mpc.Rdu=750 ; mpc.a_max=0 ; mpc.tau_max=0
+[33mfuruta[39m [34m-bench[0m
+! bench: solver chronos (qLPV, float), Np 6, horizonte 0.80 s, discretização zoh, l_max 5, max_iter 10 | 1500 passos (30.0 s) de swing-up simulado, núcleo 1, MPC -O3
+! bench: antes de criar o MPC: heap livre 6191088 B, maior bloco 6029312 B
+! bench rodando no núcleo 1
+! [32mfuruta -bench: success[0m
+furuta> furuta> 
+! bench: MPC criado em 135.0 ms, heap 9908 B, heap livre 6181180 B
+furuta> furuta> 
+! bench: 9% (140/1500 passos) | 2 s, último passo 11.4 ms, faltam ~20 s
+furuta> furuta> 
+! bench: 22% (333/1500 passos) | 4 s, último passo 11.9 ms, faltam ~14 s
+furuta> furuta> 
+! bench: 34% (514/1500 passos) | 6 s, último passo 3.8 ms, faltam ~12 s
+furuta> furuta> 
+! bench: 47% (707/1500 passos) | 8 s, último passo 11.5 ms, faltam ~9 s
+furuta> furuta> 
+! bench: 59% (898/1500 passos) | 10 s, último passo 16.2 ms, faltam ~7 s
+furuta> furuta> 
+! bench: 72% (1080/1500 passos) | 12 s, último passo 3.8 ms, faltam ~5 s
+furuta> furuta> 
+! bench: 84% (1271/1500 passos) | 14 s, último passo 11.5 ms, faltam ~3 s
+furuta> furuta> 
+! bench: 96% (1453/1500 passos) | 16 s, último passo 11.6 ms, faltam ~1 s
+furuta> furuta> 
+! etapa                              média µs   máx µs       %
+! estimador de dθ2                       131.2      227.3    1.4%
+! compensação do atraso                  52.3       85.4    0.6%
+! warm start + ρ inicial                  30.2       89.6    0.3%
+! predição A,B por estágio            1732.5     3662.9   18.9%
+! rollout + folgas iniciais                87.8      188.4    1.0%
+! QP (CHRONOS, todas as iterações)     6926.6    16183.9   75.4%
+!   gradiente                             347.7      741.7    3.8%
+!   resíduos de igualdade                148.6      316.9    1.6%
+!   resíduos de desigualdade             230.5      497.5    2.5%
+!   elementos do KKT                     1156.4     2485.4   12.6%
+!   Riccati                              2238.3     4740.3   24.4%
+!   folgas                                215.9      462.6    2.4%
+!   lambda2                               862.6     1837.9    9.4%
+!   busca de linha                       1675.6     5101.4   18.2%
+!   variáveis (get_var)                   50.9      111.3    0.6%
+! atualização dos ρ                     60.2      197.2    0.7%
+! outros (cópias, testes, u)             165.1      438.3    1.8%
+! TOTAL do passo                         9186.1    20612.3  100.0%
+! (máx: o maior valor da etapa num passo; QPs por passo: média 2.37, máx 5 -> predição, rollout, QP e ρ rodam uma vez por QP)
+! bench: passo médio 9.19 ms, p50 11.44, p99 19.88, máx 20.61 (Ts 20 ms, 9 acima) | QPs médio 2.37 máx 5 | Newton médio 23.7 máx 50 | cria 135.0 ms, heap 9908 B | topo 98% | |θ1| máx 1.43 rad | não finito 0
+! bench: memória: heap do MPC 9908 B na criação, pico 9944 B durante os passos | pilha livre mínima da tarefa 5244 B (pilha da tarefa 12288 B: pico usado ~7044 B) | bench levou 16.5 s
+furuta> furuta> 
+
+===== N40, l_max 1 (warm-start)
+fisico.I2=2.750e-05 ; fisico.mu2=1.113e-04 ; mpc.Q=10 100 10 1 ; mpc.Rdu=750 ; mpc.Np=40 ; mpc.horizonte=0.8 ; mpc.peso_exp=0 ; mpc.a_max=300 ; mpc.tau_max=0.41 ; mpc.max_iter=100 ; mpc.l_max=1
+[33mfuruta[39m [34m-bench[0m
+! bench: solver chronos (qLPV, float), Np 40, horizonte 0.80 s, discretização zoh, l_max 1, max_iter 100 | 1500 passos (30.0 s) de swing-up simulado, núcleo 1, MPC -O3
+! bench: antes de criar o MPC: heap livre 6191092 B, maior bloco 6029312 B
+! bench rodando no núcleo 1
+! [32mfuruta -bench: success[0m
+furuta> furuta> 
+! bench: MPC criado em 139.5 ms, heap 62624 B, heap livre 6128468 B
+furuta> furuta> 
+! bench: 0% (10/1500 passos) | 2 s, último passo 246.7 ms, faltam ~334 s
+furuta> furuta> 
+! bench: 1% (19/1500 passos) | 4 s, último passo 256.6 ms, faltam ~340 s
+furuta> furuta> 
+! bench: 2% (30/1500 passos) | 7 s, último passo 261.6 ms, faltam ~321 s
+furuta> furuta> 
+! bench: 3% (48/1500 passos) | 9 s, último passo 268.0 ms, faltam ~265 s
+furuta> furuta> 
+! bench: 4% (68/1500 passos) | 11 s, último passo 263.6 ms, faltam ~231 s
+furuta> furuta> 
+! bench: 5% (79/1500 passos) | 13 s, último passo 262.6 ms, faltam ~238 s
+furuta> furuta> 
+! bench: 6% (103/1500 passos) | 15 s, último passo 67.8 ms, faltam ~207 s
+furuta> furuta> 
+! bench: 7% (118/1500 passos) | 17 s, último passo 271.8 ms, faltam ~203 s
+furuta> furuta> 
+! bench: 8% (132/1500 passos) | 19 s, último passo 254.6 ms, faltam ~201 s
+furuta> furuta> 
+! bench: 9% (142/1500 passos) | 21 s, último passo 31.6 ms, faltam ~205 s
+furuta> furuta> 
+! bench: 10% (159/1500 passos) | 24 s, último passo 257.5 ms, faltam ~199 s
+furuta> furuta> 
+! bench: 11% (168/1500 passos) | 26 s, último passo 188.1 ms, faltam ~203 s
+furuta> furuta> 
+! bench: 12% (182/1500 passos) | 28 s, último passo 251.9 ms, faltam ~200 s
+furuta> furuta> 
+! bench: 13% (201/1500 passos) | 30 s, último passo 272.9 ms, faltam ~192 s
+furuta> furuta> 
+! bench: 14% (224/1500 passos) | 32 s, último passo 75.2 ms, faltam ~181 s
+furuta> furuta> 
+! bench: 16% (243/1500 passos) | 34 s, último passo 256.6 ms, faltam ~176 s
+furuta> furuta> 
+! bench: 16% (252/1500 passos) | 36 s, último passo 266.3 ms, faltam ~180 s
+furuta> furuta> 
+! bench: 18% (277/1500 passos) | 38 s, último passo 259.8 ms, faltam ~170 s
+furuta> furuta> 
+! bench: 19% (286/1500 passos) | 40 s, último passo 241.1 ms, faltam ~172 s
+furuta> furuta> 
+! bench: 19% (296/1500 passos) | 43 s, último passo 267.1 ms, faltam ~174 s
+furuta> furuta> 
+! bench: 20% (311/1500 passos) | 45 s, último passo 31.5 ms, faltam ~171 s
+furuta> furuta> 
+! bench: 22% (330/1500 passos) | 47 s, último passo 270.4 ms, faltam ~166 s
+furuta> furuta> 
+! bench: 22% (339/1500 passos) | 49 s, último passo 262.8 ms, faltam ~168 s
+furuta> furuta> 
+! bench: 23% (351/1500 passos) | 51 s, último passo 207.7 ms, faltam ~167 s
+furuta> furuta> 
+! bench: 24% (371/1500 passos) | 53 s, último passo 270.1 ms, faltam ~162 s
+furuta> furuta> 
+! bench: 25% (385/1500 passos) | 55 s, último passo 256.8 ms, faltam ~160 s
+furuta> furuta> 
+! bench: 26% (404/1500 passos) | 57 s, último passo 268.2 ms, faltam ~156 s
+furuta> furuta> 
+! bench: 28% (424/1500 passos) | 60 s, último passo 232.5 ms, faltam ~151 s
+furuta> furuta> 
+! bench: 29% (444/1500 passos) | 62 s, último passo 31.5 ms, faltam ~146 s
+furuta> furuta> 
+! bench: 30% (459/1500 passos) | 64 s, último passo 248.3 ms, faltam ~144 s
+furuta> furuta> 
+! bench: 31% (470/1500 passos) | 66 s, último passo 262.7 ms, faltam ~144 s
+furuta> furuta> 
+! bench: 32% (494/1500 passos) | 68 s, último passo 270.7 ms, faltam ~138 s
+furuta> furuta> 
+! bench: 34% (510/1500 passos) | 70 s, último passo 260.7 ms, faltam ~136 s
+furuta> furuta> 
+! bench: 34% (521/1500 passos) | 72 s, último passo 268.3 ms, faltam ~135 s
+furuta> furuta> 
+! bench: 35% (529/1500 passos) | 74 s, último passo 257.4 ms, faltam ~136 s
+furuta> furuta> 
+! bench: 37% (555/1500 passos) | 76 s, último passo 31.4 ms, faltam ~130 s
+furuta> furuta> 
+! bench: 38% (571/1500 passos) | 78 s, último passo 177.6 ms, faltam ~127 s
+furuta> furuta> 
+! bench: 39% (595/1500 passos) | 80 s, último passo 256.5 ms, faltam ~122 s
+furuta> furuta> 
+! bench: 40% (606/1500 passos) | 83 s, último passo 269.1 ms, faltam ~122 s
+furuta> furuta> 
+! bench: 41% (615/1500 passos) | 85 s, último passo 242.2 ms, faltam ~122 s
+furuta> furuta> 
+! bench: 41% (628/1500 passos) | 87 s, último passo 263.2 ms, faltam ~121 s
+furuta> furuta> 
+! bench: 43% (656/1500 passos) | 89 s, último passo 157.1 ms, faltam ~114 s
+furuta> furuta> 
+! bench: 45% (675/1500 passos) | 91 s, último passo 236.3 ms, faltam ~111 s
+furuta> furuta> 
+! bench: 46% (698/1500 passos) | 93 s, último passo 264.1 ms, faltam ~107 s
+furuta> furuta> 
+! bench: 47% (713/1500 passos) | 95 s, último passo 131.0 ms, faltam ~105 s
+furuta> furuta> 
+! bench: 48% (730/1500 passos) | 97 s, último passo 35.3 ms, faltam ~103 s
+furuta> furuta> 
+! bench: 50% (761/1500 passos) | 99 s, último passo 204.6 ms, faltam ~97 s
+furuta> furuta> 
+! bench: 51% (779/1500 passos) | 102 s, último passo 254.3 ms, faltam ~94 s
+furuta> furuta> 
+! bench: 53% (795/1500 passos) | 104 s, último passo 222.0 ms, faltam ~92 s
+furuta> furuta> 
+! bench: 53% (807/1500 passos) | 106 s, último passo 270.4 ms, faltam ~91 s
+furuta> furuta> 
+! bench: 54% (823/1500 passos) | 108 s, último passo 36.0 ms, faltam ~89 s
+furuta> furuta> 
+! bench: 56% (841/1500 passos) | 110 s, último passo 265.4 ms, faltam ~86 s
+furuta> furuta> 
+! bench: 56% (852/1500 passos) | 112 s, último passo 262.3 ms, faltam ~85 s
+furuta> furuta> 
+! bench: 58% (875/1500 passos) | 114 s, último passo 77.5 ms, faltam ~82 s
+furuta> furuta> 
+! bench: 59% (886/1500 passos) | 116 s, último passo 272.0 ms, faltam ~81 s
+furuta> furuta> 
+! bench: 60% (901/1500 passos) | 118 s, último passo 31.5 ms, faltam ~79 s
+furuta> furuta> 
+! bench: 60% (913/1500 passos) | 120 s, último passo 44.0 ms, faltam ~77 s
+furuta> furuta> 
+! bench: 62% (941/1500 passos) | 122 s, último passo 31.5 ms, faltam ~73 s
+furuta> furuta> 
+! bench: 65% (979/1500 passos) | 125 s, último passo 266.4 ms, faltam ~66 s
+furuta> furuta> 
+! bench: 66% (1002/1500 passos) | 127 s, último passo 31.5 ms, faltam ~63 s
+furuta> furuta> 
+! bench: 68% (1022/1500 passos) | 129 s, último passo 229.7 ms, faltam ~60 s
+furuta> furuta> 
+! bench: 69% (1044/1500 passos) | 131 s, último passo 260.3 ms, faltam ~57 s
+furuta> furuta> 
+! bench: 70% (1064/1500 passos) | 133 s, último passo 261.2 ms, faltam ~55 s
+furuta> furuta> 
+! bench: 71% (1074/1500 passos) | 135 s, último passo 252.5 ms, faltam ~54 s
+furuta> furuta> 
+! bench: 73% (1095/1500 passos) | 137 s, último passo 180.9 ms, faltam ~51 s
+furuta> furuta> 
+! bench: 74% (1121/1500 passos) | 139 s, último passo 259.5 ms, faltam ~47 s
+furuta> furuta> 
+! bench: 75% (1139/1500 passos) | 141 s, último passo 33.3 ms, faltam ~45 s
+furuta> furuta> 
+! bench: 76% (1150/1500 passos) | 143 s, último passo 47.8 ms, faltam ~44 s
+furuta> furuta> 
+! bench: 77% (1160/1500 passos) | 146 s, último passo 273.9 ms, faltam ~43 s
+furuta> furuta> 
+! bench: 79% (1186/1500 passos) | 148 s, último passo 250.1 ms, faltam ~39 s
+furuta> furuta> 
+! bench: 79% (1196/1500 passos) | 150 s, último passo 263.8 ms, faltam ~38 s
+furuta> furuta> 
+! bench: 81% (1215/1500 passos) | 152 s, último passo 167.7 ms, faltam ~36 s
+furuta> furuta> 
+! bench: 81% (1226/1500 passos) | 154 s, último passo 182.7 ms, faltam ~34 s
+furuta> furuta> 
+! bench: 83% (1253/1500 passos) | 156 s, último passo 263.1 ms, faltam ~31 s
+furuta> furuta> 
+! bench: 84% (1269/1500 passos) | 158 s, último passo 258.4 ms, faltam ~29 s
+furuta> furuta> 
+! bench: 85% (1282/1500 passos) | 161 s, último passo 269.1 ms, faltam ~27 s
+furuta> furuta> 
+! bench: 86% (1298/1500 passos) | 163 s, último passo 268.9 ms, faltam ~25 s
+furuta> furuta> 
+! bench: 87% (1316/1500 passos) | 165 s, último passo 266.6 ms, faltam ~23 s
+furuta> furuta> 
+! bench: 89% (1340/1500 passos) | 167 s, último passo 267.1 ms, faltam ~20 s
+furuta> furuta> 
+! bench: 90% (1364/1500 passos) | 169 s, último passo 144.5 ms, faltam ~17 s
+furuta> furuta> 
+! bench: 93% (1395/1500 passos) | 171 s, último passo 29.5 ms, faltam ~13 s
+furuta> furuta> 
+! bench: 93% (1408/1500 passos) | 173 s, último passo 258.6 ms, faltam ~11 s
+furuta> furuta> 
+! bench: 94% (1423/1500 passos) | 175 s, último passo 131.9 ms, faltam ~9 s
+furuta> furuta> 
+! bench: 95% (1436/1500 passos) | 178 s, último passo 89.5 ms, faltam ~8 s
+furuta> furuta> 
+! bench: 96% (1454/1500 passos) | 180 s, último passo 267.9 ms, faltam ~6 s
+furuta> furuta> 
+! bench: 98% (1474/1500 passos) | 182 s, último passo 257.4 ms, faltam ~3 s
+furuta> furuta> 
+! bench: 98% (1483/1500 passos) | 184 s, último passo 259.5 ms, faltam ~2 s
+furuta> furuta> 
+! bench: 99% (1496/1500 passos) | 186 s, último passo 29.5 ms, faltam ~0 s
+furuta> furuta> 
+! etapa                              média µs   máx µs       %
+! estimador de dθ2                       138.0      317.1    0.1%
+! compensação do atraso                  52.5      120.3    0.0%
+! warm start + ρ inicial                 214.2      461.7    0.2%
+! predição A,B por estágio            4580.1     4897.3    3.7%
+! rollout + folgas iniciais               319.1      349.1    0.3%
+! QP (CHRONOS, todas as iterações)   116541.1   268633.3   95.3%
+!   gradiente                            2598.8     5583.0    2.1%
+!   resíduos de igualdade               2096.6     4510.0    1.7%
+!   resíduos de desigualdade            4756.1    10158.7    3.9%
+!   elementos do KKT                    23817.1    50784.7   19.5%
+!   Riccati                             33274.7    70910.8   27.2%
+!   folgas                               4172.8     8932.4    3.4%
+!   lambda2                             13334.0    28440.8   10.9%
+!   busca de linha                      31908.4    88476.7   26.1%
+!   variáveis (get_var)                  582.7     1264.9    0.5%
+! atualização dos ρ                    172.5      335.7    0.1%
+! outros (cópias, testes, u)             320.3      654.7    0.3%
+! TOTAL do passo                       122337.7   274528.8  100.0%
+! (máx: o maior valor da etapa num passo; QPs por passo: média 1.00, máx 1 -> predição, rollout, QP e ρ rodam uma vez por QP)
+! bench: passo médio 122.34 ms, p50 54.83, p99 271.25, máx 274.53 (Ts 20 ms, 1500 acima) | QPs médio 1.00 máx 1 | Newton médio 47.0 máx 100 | cria 139.5 ms, heap 62624 B | topo 97% | |θ1| máx 1.43 rad | não finito 0
+! bench: memória: heap do MPC 62624 B na criação, pico 62624 B durante os passos | pilha livre mínima da tarefa 5212 B (pilha da tarefa 12288 B: pico usado ~7076 B) | bench levou 186.9 s
+furuta> furuta> 
+
+===== N40, l_max 5 (iterative)
+fisico.I2=2.750e-05 ; fisico.mu2=1.113e-04 ; mpc.Q=10 100 10 1 ; mpc.Rdu=750 ; mpc.Np=40 ; mpc.horizonte=0.8 ; mpc.peso_exp=0 ; mpc.a_max=300 ; mpc.tau_max=0.41 ; mpc.max_iter=100 ; mpc.l_max=5
+[33mfuruta[39m [34m-bench[0m
+! bench: solver chronos (qLPV, float), Np 40, horizonte 0.80 s, discretização zoh, l_max 5, max_iter 100 | 1500 passos (30.0 s) de swing-up simulado, núcleo 1, MPC -O3
+! bench: antes de criar o MPC: heap livre 6191092 B, maior bloco 6029312 B
+! bench rodando no núcleo 1
+! [32mfuruta -bench: success[0m
+furuta> furuta> 
+! bench: MPC criado em 139.6 ms, heap 62624 B, heap livre 6128468 B
+furuta> furuta> 
+! bench: 0% (3/1500 passos) | 3 s, último passo 992.9 ms, faltam ~1443 s
+furuta> furuta> 
+! bench: 0% (6/1500 passos) | 5 s, último passo 1159.2 ms, faltam ~1359 s
+furuta> furuta> 
+! bench: 0% (9/1500 passos) | 8 s, último passo 250.1 ms, faltam ~1249 s
+furuta> furuta> 
+! bench: 0% (12/1500 passos) | 10 s, último passo 1022.7 ms, faltam ~1244 s
+furuta> furuta> 
+! bench: 1% (15/1500 passos) | 12 s, último passo 876.7 ms, faltam ~1194 s
+furuta> furuta> 
+! bench: 1% (18/1500 passos) | 14 s, último passo 168.3 ms, faltam ~1169 s
+furuta> furuta> 
+! bench: 1% (25/1500 passos) | 17 s, último passo 843.9 ms, faltam ~983 s
+furuta> furuta> 
+! bench: 2% (34/1500 passos) | 19 s, último passo 309.5 ms, faltam ~812 s
+furuta> furuta> 
+! bench: 2% (39/1500 passos) | 21 s, último passo 475.0 ms, faltam ~783 s
+furuta> furuta> 
+! bench: 3% (45/1500 passos) | 23 s, último passo 489.4 ms, faltam ~743 s
+furuta> furuta> 
+! bench: 3% (51/1500 passos) | 25 s, último passo 305.1 ms, faltam ~712 s
+furuta> furuta> 
+! bench: 3% (59/1500 passos) | 27 s, último passo 365.7 ms, faltam ~668 s
+furuta> furuta> 
+! bench: 4% (67/1500 passos) | 30 s, último passo 292.0 ms, faltam ~632 s
+furuta> furuta> 
+! bench: 4% (74/1500 passos) | 32 s, último passo 258.4 ms, faltam ~612 s
+furuta> furuta> 
+! bench: 5% (80/1500 passos) | 34 s, último passo 308.1 ms, faltam ~600 s
+furuta> furuta> 
+! bench: 5% (87/1500 passos) | 36 s, último passo 336.7 ms, faltam ~583 s
+furuta> furuta> 
+! bench: 6% (95/1500 passos) | 38 s, último passo 277.0 ms, faltam ~565 s
+furuta> furuta> 
+! bench: 6% (102/1500 passos) | 41 s, último passo 521.7 ms, faltam ~556 s
+furuta> furuta> 
+! bench: 7% (109/1500 passos) | 43 s, último passo 310.7 ms, faltam ~546 s
+furuta> furuta> 
+! bench: 7% (116/1500 passos) | 45 s, último passo 273.4 ms, faltam ~535 s
+furuta> furuta> 
+! bench: 8% (123/1500 passos) | 47 s, último passo 289.6 ms, faltam ~526 s
+furuta> furuta> 
+! bench: 8% (133/1500 passos) | 49 s, último passo 569.6 ms, faltam ~508 s
+furuta> furuta> 
+! bench: 9% (139/1500 passos) | 52 s, último passo 799.9 ms, faltam ~508 s
+furuta> furuta> 
+! bench: 9% (147/1500 passos) | 54 s, último passo 436.3 ms, faltam ~497 s
+furuta> furuta> 
+! bench: 10% (154/1500 passos) | 56 s, último passo 462.1 ms, faltam ~491 s
+furuta> furuta> 
+! bench: 10% (161/1500 passos) | 59 s, último passo 615.7 ms, faltam ~488 s
+furuta> furuta> 
+! bench: 11% (168/1500 passos) | 61 s, último passo 457.1 ms, faltam ~482 s
+furuta> furuta> 
+! bench: 11% (177/1500 passos) | 63 s, último passo 318.6 ms, faltam ~472 s
+furuta> furuta> 
+! bench: 12% (183/1500 passos) | 65 s, último passo 471.8 ms, faltam ~470 s
+furuta> furuta> 
+! bench: 12% (186/1500 passos) | 68 s, último passo 806.4 ms, faltam ~478 s
+furuta> furuta> 
+! bench: 12% (192/1500 passos) | 70 s, último passo 436.2 ms, faltam ~475 s
+furuta> furuta> 
+! bench: 13% (202/1500 passos) | 72 s, último passo 528.7 ms, faltam ~463 s
+furuta> furuta> 
+! bench: 14% (213/1500 passos) | 75 s, último passo 618.8 ms, faltam ~451 s
+furuta> furuta> 
+! bench: 14% (224/1500 passos) | 77 s, último passo 277.6 ms, faltam ~437 s
+furuta> furuta> 
+! bench: 15% (231/1500 passos) | 79 s, último passo 694.0 ms, faltam ~437 s
+furuta> furuta> 
+! bench: 15% (234/1500 passos) | 82 s, último passo 455.0 ms, faltam ~442 s
+furuta> furuta> 
+! bench: 16% (243/1500 passos) | 84 s, último passo 470.7 ms, faltam ~434 s
+furuta> furuta> 
+! bench: 16% (250/1500 passos) | 86 s, último passo 837.5 ms, faltam ~429 s
+furuta> furuta> 
+! bench: 17% (262/1500 passos) | 89 s, último passo 789.7 ms, faltam ~418 s
+furuta> furuta> 
+! bench: 18% (272/1500 passos) | 91 s, último passo 426.3 ms, faltam ~411 s
+furuta> furuta> 
+! bench: 18% (283/1500 passos) | 93 s, último passo 317.3 ms, faltam ~401 s
+furuta> furuta> 
+! bench: 19% (286/1500 passos) | 95 s, último passo 575.8 ms, faltam ~404 s
+furuta> furuta> 
+! bench: 20% (306/1500 passos) | 98 s, último passo 665.3 ms, faltam ~382 s
+furuta> furuta> 
+! bench: 20% (312/1500 passos) | 100 s, último passo 746.4 ms, faltam ~382 s
+furuta> furuta> 
+! bench: 21% (328/1500 passos) | 103 s, último passo 510.8 ms, faltam ~366 s
+furuta> furuta> 
+! bench: 22% (333/1500 passos) | 105 s, último passo 400.1 ms, faltam ~367 s
+furuta> furuta> 
+! bench: 22% (336/1500 passos) | 107 s, último passo 669.4 ms, faltam ~370 s
+furuta> furuta> 
+! bench: 23% (359/1500 passos) | 109 s, último passo 792.6 ms, faltam ~348 s
+furuta> furuta> 
+! bench: 24% (363/1500 passos) | 112 s, último passo 582.4 ms, faltam ~350 s
+furuta> furuta> 
+! bench: 24% (367/1500 passos) | 114 s, último passo 582.3 ms, faltam ~353 s
+furuta> furuta> 
+! bench: 24% (373/1500 passos) | 117 s, último passo 402.4 ms, faltam ~352 s
+furuta> furuta> 
+! bench: 25% (383/1500 passos) | 119 s, último passo 317.7 ms, faltam ~346 s
+furuta> furuta> 
+! bench: 26% (390/1500 passos) | 121 s, último passo 559.0 ms, faltam ~344 s
+furuta> furuta> 
+! bench: 26% (394/1500 passos) | 123 s, último passo 536.6 ms, faltam ~345 s
+furuta> furuta> 
+! bench: 26% (397/1500 passos) | 125 s, último passo 705.3 ms, faltam ~347 s
+furuta> furuta> 
+! bench: 28% (421/1500 passos) | 128 s, último passo 863.3 ms, faltam ~328 s
+furuta> furuta> 
+! bench: 28% (426/1500 passos) | 131 s, último passo 872.0 ms, faltam ~329 s
+furuta> furuta> 
+! bench: 29% (440/1500 passos) | 133 s, último passo 586.0 ms, faltam ~320 s
+furuta> furuta> 
+! bench: 29% (443/1500 passos) | 135 s, último passo 777.2 ms, faltam ~323 s
+furuta> furuta> 
+! bench: 30% (453/1500 passos) | 138 s, último passo 515.7 ms, faltam ~319 s
+furuta> furuta> 
+! bench: 30% (460/1500 passos) | 140 s, último passo 351.7 ms, faltam ~317 s
+furuta> furuta> 
+! bench: 31% (465/1500 passos) | 143 s, último passo 537.2 ms, faltam ~317 s
+furuta> furuta> 
+! bench: 31% (468/1500 passos) | 145 s, último passo 1009.4 ms, faltam ~320 s
+furuta> furuta> 
+! bench: 32% (491/1500 passos) | 147 s, último passo 887.5 ms, faltam ~303 s
+furuta> furuta> 
+! bench: 33% (496/1500 passos) | 150 s, último passo 691.8 ms, faltam ~303 s
+furuta> furuta> 
+! bench: 33% (509/1500 passos) | 152 s, último passo 250.6 ms, faltam ~295 s
+furuta> furuta> 
+! bench: 34% (514/1500 passos) | 154 s, último passo 647.9 ms, faltam ~296 s
+furuta> furuta> 
+! bench: 35% (527/1500 passos) | 157 s, último passo 822.1 ms, faltam ~289 s
+furuta> furuta> 
+! bench: 35% (531/1500 passos) | 159 s, último passo 482.2 ms, faltam ~290 s
+furuta> furuta> 
+! bench: 35% (535/1500 passos) | 161 s, último passo 540.0 ms, faltam ~290 s
+furuta> furuta> 
+! bench: 35% (538/1500 passos) | 163 s, último passo 870.3 ms, faltam ~292 s
+furuta> furuta> 
+! bench: 37% (559/1500 passos) | 165 s, último passo 548.0 ms, faltam ~279 s
+furuta> furuta> 
+! bench: 37% (563/1500 passos) | 168 s, último passo 776.1 ms, faltam ~280 s
+furuta> furuta> 
+! bench: 37% (567/1500 passos) | 171 s, último passo 730.3 ms, faltam ~281 s
+furuta> furuta> 
+! bench: 38% (572/1500 passos) | 173 s, último passo 532.0 ms, faltam ~281 s
+furuta> furuta> 
+! bench: 38% (579/1500 passos) | 175 s, último passo 57.5 ms, faltam ~279 s
+furuta> furuta> 
+! bench: 39% (594/1500 passos) | 177 s, último passo 342.9 ms, faltam ~270 s
+furuta> furuta> 
+! bench: 39% (598/1500 passos) | 179 s, último passo 413.6 ms, faltam ~271 s
+furuta> furuta> 
+! bench: 40% (609/1500 passos) | 182 s, último passo 488.6 ms, faltam ~266 s
+furuta> furuta> 
+! bench: 41% (617/1500 passos) | 185 s, último passo 890.7 ms, faltam ~264 s
+furuta> furuta> 
+! bench: 42% (636/1500 passos) | 187 s, último passo 759.6 ms, faltam ~254 s
+furuta> furuta> 
+! bench: 42% (641/1500 passos) | 190 s, último passo 577.8 ms, faltam ~254 s
+furuta> furuta> 
+! bench: 43% (655/1500 passos) | 192 s, último passo 207.8 ms, faltam ~247 s
+furuta> furuta> 
+! bench: 44% (660/1500 passos) | 194 s, último passo 465.9 ms, faltam ~247 s
+furuta> furuta> 
+! bench: 44% (668/1500 passos) | 196 s, último passo 483.1 ms, faltam ~244 s
+furuta> furuta> 
+! bench: 44% (672/1500 passos) | 199 s, último passo 797.4 ms, faltam ~245 s
+furuta> furuta> 
+! bench: 45% (681/1500 passos) | 201 s, último passo 527.5 ms, faltam ~242 s
+furuta> furuta> 
+! bench: 46% (692/1500 passos) | 203 s, último passo 539.7 ms, faltam ~237 s
+furuta> furuta> 
+! bench: 46% (698/1500 passos) | 206 s, último passo 490.8 ms, faltam ~236 s
+furuta> furuta> 
+! bench: 46% (702/1500 passos) | 208 s, último passo 703.8 ms, faltam ~236 s
+furuta> furuta> 
+! bench: 47% (705/1500 passos) | 210 s, último passo 545.3 ms, faltam ~237 s
+furuta> furuta> 
+! bench: 48% (725/1500 passos) | 212 s, último passo 38.0 ms, faltam ~227 s
+furuta> furuta> 
+! bench: 49% (736/1500 passos) | 215 s, último passo 538.0 ms, faltam ~223 s
+furuta> furuta> 
+! bench: 49% (745/1500 passos) | 217 s, último passo 964.8 ms, faltam ~219 s
+furuta> furuta> 
+! bench: 51% (774/1500 passos) | 219 s, último passo 532.8 ms, faltam ~205 s
+furuta> furuta> 
+! bench: 52% (782/1500 passos) | 221 s, último passo 31.5 ms, faltam ~203 s
+furuta> furuta> 
+! bench: 53% (806/1500 passos) | 223 s, último passo 31.5 ms, faltam ~192 s
+furuta> furuta> 
+! bench: 53% (809/1500 passos) | 225 s, último passo 531.2 ms, faltam ~192 s
+furuta> furuta> 
+! bench: 54% (813/1500 passos) | 227 s, último passo 592.6 ms, faltam ~192 s
+furuta> furuta> 
+! bench: 55% (825/1500 passos) | 229 s, último passo 857.6 ms, faltam ~188 s
+furuta> furuta> 
+! bench: 56% (852/1500 passos) | 232 s, último passo 816.4 ms, faltam ~176 s
+furuta> furuta> 
+! bench: 57% (855/1500 passos) | 234 s, último passo 764.7 ms, faltam ~176 s
+furuta> furuta> 
+! bench: 57% (869/1500 passos) | 236 s, último passo 498.8 ms, faltam ~171 s
+furuta> furuta> 
+! bench: 58% (873/1500 passos) | 238 s, último passo 531.5 ms, faltam ~171 s
+furuta> furuta> 
+! bench: 58% (877/1500 passos) | 240 s, último passo 761.5 ms, faltam ~171 s
+furuta> furuta> 
+! bench: 59% (887/1500 passos) | 242 s, último passo 577.2 ms, faltam ~167 s
+furuta> furuta> 
+! bench: 60% (912/1500 passos) | 244 s, último passo 585.4 ms, faltam ~158 s
+furuta> furuta> 
+! bench: 61% (916/1500 passos) | 247 s, último passo 501.4 ms, faltam ~157 s
+furuta> furuta> 
+! bench: 61% (929/1500 passos) | 249 s, último passo 477.7 ms, faltam ~153 s
+furuta> furuta> 
+! bench: 62% (934/1500 passos) | 251 s, último passo 582.9 ms, faltam ~152 s
+furuta> furuta> 
+! bench: 62% (937/1500 passos) | 254 s, último passo 844.2 ms, faltam ~152 s
+furuta> furuta> 
+! bench: 63% (949/1500 passos) | 256 s, último passo 530.8 ms, faltam ~149 s
+furuta> furuta> 
+! bench: 63% (959/1500 passos) | 259 s, último passo 709.3 ms, faltam ~146 s
+furuta> furuta> 
+! bench: 64% (974/1500 passos) | 261 s, último passo 523.9 ms, faltam ~141 s
+furuta> furuta> 
+! bench: 65% (980/1500 passos) | 264 s, último passo 688.7 ms, faltam ~140 s
+furuta> furuta> 
+! bench: 66% (992/1500 passos) | 266 s, último passo 870.2 ms, faltam ~136 s
+furuta> furuta> 
+! bench: 66% (1002/1500 passos) | 268 s, último passo 492.6 ms, faltam ~133 s
+furuta> furuta> 
+! bench: 67% (1008/1500 passos) | 271 s, último passo 244.4 ms, faltam ~132 s
+furuta> furuta> 
+! bench: 67% (1014/1500 passos) | 273 s, último passo 942.2 ms, faltam ~131 s
+furuta> furuta> 
+! bench: 68% (1027/1500 passos) | 275 s, último passo 335.5 ms, faltam ~127 s
+furuta> furuta> 
+! bench: 70% (1057/1500 passos) | 277 s, último passo 808.6 ms, faltam ~116 s
+furuta> furuta> 
+! bench: 70% (1061/1500 passos) | 280 s, último passo 543.2 ms, faltam ~116 s
+furuta> furuta> 
+! bench: 71% (1072/1500 passos) | 282 s, último passo 31.5 ms, faltam ~112 s
+furuta> furuta> 
+! bench: 72% (1092/1500 passos) | 284 s, último passo 550.2 ms, faltam ~106 s
+furuta> furuta> 
+! bench: 73% (1096/1500 passos) | 286 s, último passo 580.0 ms, faltam ~105 s
+furuta> furuta> 
+! bench: 74% (1114/1500 passos) | 288 s, último passo 31.5 ms, faltam ~100 s
+furuta> furuta> 
+! bench: 75% (1136/1500 passos) | 291 s, último passo 816.1 ms, faltam ~93 s
+furuta> furuta> 
+! bench: 75% (1139/1500 passos) | 293 s, último passo 936.3 ms, faltam ~93 s
+furuta> furuta> 
+! bench: 76% (1152/1500 passos) | 296 s, último passo 863.6 ms, faltam ~89 s
+furuta> furuta> 
+! bench: 78% (1179/1500 passos) | 298 s, último passo 734.8 ms, faltam ~81 s
+furuta> furuta> 
+! bench: 78% (1183/1500 passos) | 300 s, último passo 592.2 ms, faltam ~80 s
+furuta> furuta> 
+! bench: 80% (1200/1500 passos) | 302 s, último passo 31.5 ms, faltam ~76 s
+furuta> furuta> 
+! bench: 81% (1223/1500 passos) | 305 s, último passo 794.0 ms, faltam ~69 s
+furuta> furuta> 
+! bench: 81% (1227/1500 passos) | 307 s, último passo 514.8 ms, faltam ~68 s
+furuta> furuta> 
+! bench: 82% (1241/1500 passos) | 309 s, último passo 437.3 ms, faltam ~65 s
+furuta> furuta> 
+! bench: 83% (1246/1500 passos) | 312 s, último passo 526.7 ms, faltam ~64 s
+furuta> furuta> 
+! bench: 83% (1257/1500 passos) | 314 s, último passo 729.0 ms, faltam ~61 s
+furuta> furuta> 
+! bench: 84% (1269/1500 passos) | 316 s, último passo 311.6 ms, faltam ~58 s
+furuta> furuta> 
+! bench: 85% (1279/1500 passos) | 319 s, último passo 1264.2 ms, faltam ~55 s
+furuta> furuta> 
+! bench: 85% (1283/1500 passos) | 321 s, último passo 580.8 ms, faltam ~54 s
+furuta> furuta> 
+! bench: 86% (1298/1500 passos) | 324 s, último passo 505.3 ms, faltam ~50 s
+furuta> furuta> 
+! bench: 86% (1302/1500 passos) | 326 s, último passo 823.6 ms, faltam ~50 s
+furuta> furuta> 
+! bench: 87% (1306/1500 passos) | 328 s, último passo 414.4 ms, faltam ~49 s
+furuta> furuta> 
+! bench: 87% (1315/1500 passos) | 330 s, último passo 541.3 ms, faltam ~46 s
+furuta> furuta> 
+! bench: 89% (1339/1500 passos) | 333 s, último passo 550.1 ms, faltam ~40 s
+furuta> furuta> 
+! bench: 89% (1342/1500 passos) | 335 s, último passo 815.8 ms, faltam ~39 s
+furuta> furuta> 
+! bench: 90% (1354/1500 passos) | 337 s, último passo 524.9 ms, faltam ~36 s
+furuta> furuta> 
+! bench: 91% (1377/1500 passos) | 339 s, último passo 31.4 ms, faltam ~30 s
+furuta> furuta> 
+! bench: 92% (1384/1500 passos) | 341 s, último passo 854.2 ms, faltam ~29 s
+furuta> furuta> 
+! bench: 92% (1393/1500 passos) | 343 s, último passo 788.3 ms, faltam ~26 s
+furuta> furuta> 
+! bench: 95% (1427/1500 passos) | 346 s, último passo 516.8 ms, faltam ~18 s
+furuta> furuta> 
+! bench: 96% (1441/1500 passos) | 348 s, último passo 509.2 ms, faltam ~14 s
+furuta> furuta> 
+! bench: 96% (1446/1500 passos) | 350 s, último passo 519.2 ms, faltam ~13 s
+furuta> furuta> 
+! bench: 96% (1450/1500 passos) | 353 s, último passo 917.3 ms, faltam ~12 s
+furuta> furuta> 
+! bench: 97% (1460/1500 passos) | 356 s, último passo 755.5 ms, faltam ~10 s
+furuta> furuta> 
+! bench: 98% (1473/1500 passos) | 358 s, último passo 549.7 ms, faltam ~7 s
+furuta> furuta> 
+! bench: 98% (1482/1500 passos) | 360 s, último passo 31.5 ms, faltam ~4 s
+furuta> furuta> 
+! bench: 99% (1492/1500 passos) | 362 s, último passo 266.2 ms, faltam ~2 s
+furuta> furuta> 
+! bench: 99% (1496/1500 passos) | 365 s, último passo 473.0 ms, faltam ~1 s
+furuta> furuta> 
+! etapa                              média µs   máx µs       %
+! estimador de dθ2                       141.6      340.2    0.1%
+! compensação do atraso                  53.1      126.9    0.0%
+! warm start + ρ inicial                 204.9      329.1    0.1%
+! predição A,B por estágio            9358.7    23461.2    3.9%
+! rollout + folgas iniciais               653.3     1608.1    0.3%
+! QP (CHRONOS, todas as iterações)   229935.3  1236905.6   95.3%
+!   gradiente                            5168.3    27617.1    2.1%
+!   resíduos de igualdade               4169.0    22294.3    1.7%
+!   resíduos de desigualdade            9458.4    50598.5    3.9%
+!   elementos do KKT                    47366.0   253498.4   19.6%
+!   Riccati                             66177.1   354231.8   27.4%
+!   folgas                               8299.3    44409.0    3.4%
+!   lambda2                             26517.0   141916.3   11.0%
+!   busca de linha                      61621.2   359518.2   25.5%
+!   variáveis (get_var)                 1159.0     6193.5    0.5%
+! atualização dos ρ                    348.2     1152.4    0.1%
+! outros (cópias, testes, u)             568.5     1741.8    0.2%
+! TOTAL do passo                       241263.6  1264171.5  100.0%
+! (máx: o maior valor da etapa num passo; QPs por passo: média 2.05, máx 5 -> predição, rollout, QP e ρ rodam uma vez por QP)
+! bench: passo médio 241.26 ms, p50 33.58, p99 985.91, máx 1264.17 (Ts 20 ms, 1500 acima) | QPs médio 2.05 máx 5 | Newton médio 93.4 máx 500 | cria 139.6 ms, heap 62624 B | topo 98% | |θ1| máx 1.46 rad | não finito 0
+! bench: memória: heap do MPC 62624 B na criação, pico 62624 B durante os passos | pilha livre mínima da tarefa 5212 B (pilha da tarefa 12288 B: pico usado ~7076 B) | bench levou 365.3 s
+furuta> furuta> 

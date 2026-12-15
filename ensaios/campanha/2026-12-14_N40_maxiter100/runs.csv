@@ -1,0 +1,2 @@
+round,arm,file,capture_s,upright_pct,rms_t2_deg,falls,tc_mean_ms,tc_max_ms,samples,time
+1,chronos_pc,r01_chronos_pc_221321.mat,0.680,100.0,0.665,0,3.424,11.777,750,221321
