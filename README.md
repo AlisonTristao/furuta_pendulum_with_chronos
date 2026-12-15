@@ -2,8 +2,9 @@
 
 Swing-up e equilíbrio de um pêndulo de Furuta real com um **NMPC qLPV** resolvido pelo
 [CHRONOS](https://github.com/arielmb94/CHRONOS-MPC) (ponto interior), reescrito em C e rodando embarcado num
-**ESP32-S3**. O controle segue o artigo do ICIT 27 (modelo qLPV, laço iterativo dos ρ, terminal DLQR). O mesmo
-código do controlador roda no simulador do PC e no firmware.
+**ESP32-S3**. O mesmo código do controlador roda no simulador do PC e no firmware. É a bancada e o código do artigo
+*Real-time Nonlinear MPC using CHRONOS: A Low-cost Furuta Pendulum Experimental Benchmark* (LPVS27); o que foi feito
+está resumido em [O trabalho do artigo](#o-trabalho-do-artigo-lpvs27).
 
 A operação é pelo [TraceView](https://github.com/AlisonTristao/TraceView): comandos num terminal e gráficos ao vivo,
 pelo protocolo BTP numa única USB.
@@ -14,6 +15,7 @@ pelo protocolo BTP numa única USB.
 
 ## Conteúdo
 
+- [O trabalho do artigo (LPVS27)](#o-trabalho-do-artigo-lpvs27)
 - [Visão geral](#visão-geral)
 - [Modelo do pêndulo](#modelo-do-pêndulo)
 - [O controlador](#o-controlador)
@@ -26,6 +28,59 @@ pelo protocolo BTP numa única USB.
 - [Resultados](#resultados)
 
 ---
+
+## O trabalho do artigo (LPVS27)
+
+**A pergunta.** Um NMPC precisa resolver um problema não linear a cada amostra, o que pesa num microcontrolador.
+Escrevendo a dinâmica do pêndulo na forma qLPV, $x^+ = A(\rho)\,x + B(\rho)\,u$, com 8 parâmetros de
+escalonamento ρ (exata, sem linearizar), e estimando a trajetória futura de ρ, cada amostra vira um QP. O CHRONOS
+resolve esse QP com um ponto interior log-barrier de barreira fixa e recursão de Riccati: o custo cresce linearmente
+com o horizonte e não há alocação dinâmica. O trabalho foi mostrar, na simulação e numa bancada real, que essa
+abordagem simples compete com o [acados](https://github.com/acados/acados) (SQP sobre o modelo não linear, o
+estado da arte) e cabe num ESP32.
+
+**O que foi construído e feito:**
+
+1. **Uma bancada de baixo custo** (~R$ 216, ~US$ 40): base de madeira, quatro peças impressas em PETG, motor de
+   passo NEMA 17 com DRV8825, encoder magnético AS5600 e uma placa ESP32-S3. Os fins de curso limitam o braço a
+   ~180°, então o encoder dispensa anel coletor.
+2. **Motor de passo no lugar do motor CC.** O motor de passo impõe a aceleração do braço, não um torque. O NMPC
+   continua com o modelo de torque e calcula um torque *virtual*; o firmware o converte em aceleração pelo próprio
+   modelo (é uma linearização por realimentação parcial feita pelo driver). Assim I1 e μ1 viram parâmetros de
+   projeto, e só L1, m2, l2, J2 e μ2 precisam ser identificados. Os limites reais do motor (aceleração e torque)
+   entram no QP como restrições de saída, também na forma qLPV.
+3. **Identificação do pêndulo** com medidas diretas e oscilação livre (`furuta -ident`), validada num ensaio com
+   multisseno no braço: o modelo reproduz o θ2 medido com fit de 95 % (fig. 4).
+4. **O CHRONOS reescrito em C** (~1,2 mil linhas, só a biblioteca padrão, `float` ou `double`), conferido contra o
+   original em MATLAB. O mesmo código roda no firmware e no PC. O acados não coube na placa: só criar o solver pede
+   177 kB contíguos de SRAM, e o maior bloco livre tem 164 kB.
+5. **Simulação** (MATLAB, código gerado pelo Coder, N = 40, 16 sementes): comparação de quatro jeitos de estimar
+   a trajetória de ρ e do CHRONOS com o acados, com o mesmo custo e as mesmas restrições. O ρ congelado não sobe; o
+   iterativo é o mais rápido e repetível (0,64 s). Na média o CHRONOS calcula o controle 1,8 a 2,6 vezes mais
+   rápido que o acados RTI e até 12 vezes mais rápido que o SQP; no pior caso, durante a subida, o iterativo fica
+   acima do RTI. Nenhum passa de Ts = 20 ms.
+6. **Campanha real** (14/12/2026): quatro configurações, 10 rodadas intercaladas de cada (swing-up, equilíbrio e
+   degrau de 45° no braço). Embarcado no ESP32 (N = 6 com passo variável, o que cabe na placa), o CHRONOS sobe o
+   pêndulo em 0,80 s (mediana), equilibra 10/10 e calcula em 9,7 ms em média, sem nenhum estouro de 20 ms. No
+   problema N = 40, com o controlador rodando no PC e a placa no laço, o CHRONOS sobe em 0,68 s e sem passar do topo
+   em 10/10; o acados RTI passa do topo em todas e só equilibra em 1,97 s, e o seu pior tempo (21,1 ms) é maior que
+   o do CHRONOS (15,6 ms). Depois de equilibrados, todos seguram o pêndulo igualmente bem.
+
+**Limitações vistas:** a subida mais rápida usa quase todo o curso do braço, então em algumas rodadas de N = 6 o
+pêndulo precisou de mais uma passada; e sem ação integral o braço para entre 80 e 112 % do degrau.
+
+Vídeo dos ensaios: <https://youtu.be/_iGiElRxhYE>. Números completos em [Resultados](#resultados).
+
+| Parte do trabalho | Onde está |
+|---|---|
+| Modelo qLPV, ρ, discretização | [comum/modelo.c](comum/modelo.c) |
+| CHRONOS em C e o NMPC (laço dos ρ) | [comum/chronos.c](comum/chronos.c), [comum/qlpv_mpc.c](comum/qlpv_mpc.c) |
+| acados com o mesmo problema | [comum/mpc_acados.c](comum/mpc_acados.c), [comum/acados/](comum/acados/) |
+| Firmware (malha de 1 kHz, torque virtual → aceleração) | [firmware/](firmware/) |
+| Parâmetros e sintonia usados no artigo | [comum/furuta.ini](comum/furuta.ini) |
+| Simulação da Seç. 4 (MATLAB) | [artigo_figuras/SIMULACAO_MATLAB.md](artigo_figuras/SIMULACAO_MATLAB.md) |
+| Campanha real da Seç. 5 (scripts e dados) | [ensaio_real/campanha/](ensaio_real/campanha/), [ensaios/campanha/](ensaios/campanha/) |
+| Figuras 4 a 10 | [artigo_figuras/](artigo_figuras/) |
 
 ## Visão geral
 
