@@ -1,5 +1,8 @@
 # Checklist do artigo CHRONOS (LPVS27) — o que falta
 
+> **15/12/2026: artigo fechado.** Simulação final (Seç. 4) e campanha real de 14/12 (Seç. 5) levadas ao Overleaf,
+> com os parâmetros do `furuta -ident` de 14/12; resultados no README. Os itens abaixo ficam como histórico.
+
 Estado em 14/12/2026 (simulações refeitas); revisão do texto no Overleaf em 11/12 (projeto `LPVS27_Furuta_CHRONOS`).
 Origem: `Checklists - artigo CHRONOS.txt` (comentários do revisor). Mudanças no artigo ficam em vermelho:
 `\REV{...}` para texto novo, `\RMV{...}` para texto removido.

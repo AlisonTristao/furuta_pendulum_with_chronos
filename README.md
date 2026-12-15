@@ -8,7 +8,7 @@ código do controlador roda no simulador do PC e no firmware.
 A operação é pelo [TraceView](https://github.com/AlisonTristao/TraceView): comandos num terminal e gráficos ao vivo,
 pelo protocolo BTP numa única USB.
 
-![Ensaios reais de 11/12/2026: embarcado x PC](ensaio_real/resultados/2026-12-11_embarcado_vs_pc.png)
+![Campanha real de 14/12/2026: ESP32 x CHRONOS no PC x acados no PC](artigo_figuras/out/exp_states.png)
 
 ---
 
@@ -95,14 +95,15 @@ O código está em [comum/modelo.c](comum/modelo.c).
 
 | | valor | origem |
 |---|---|---|
-| L1 | 0,0791 m | efetivo, regressão nos ensaios de swing-up (medido: 9,145 cm) |
-| m2 | 14,1 g | haste + moeda |
-| l2 | 0,1078 m | regressão (medido: 8,5 cm) |
-| I2 | 1,9036·10⁻⁵ kg·m² | regressão |
-| μ2 | 1,4094·10⁻⁴ N·m·s | regressão (o atrito real é seco; este é o viscoso equivalente) |
+| L1 | 0,07148 m | efetivo, `furuta -excita` de 11/12/2026 (medido: 73 mm) |
+| m2 | 13,3 g | haste com porca (peças de 01/12) |
+| l2 | 0,084 m | medido |
+| I2 (J2) | 2,750·10⁻⁵ kg·m² | média de 5 `furuta -ident 0.084` (14/12, [ensaios/2026-12-14_ident.md](ensaios/2026-12-14_ident.md)) |
+| μ2 | 1,113·10⁻⁴ N·m·s | idem (o atrito real tem parte seca, Tc ~1e-4; este é o viscoso equivalente) |
 | I1, μ1 | 0,005 / 0,001 | braço virtual (artigo) |
 
-`furuta -ident <l2>` refaz a identificação (oscilação livre com o braço travado → I2 e μ2).
+São os mesmos valores na simulação do artigo e no pêndulo real. `furuta -ident <l2>` refaz a identificação
+(oscilação livre com o braço travado → I2 e μ2).
 
 ## O controlador
 
@@ -120,8 +121,9 @@ NMPC qLPV ([comum/qlpv_mpc.c](comum/qlpv_mpc.c)), com o QP resolvido pelo CHRONO
    no topo.
 6. **Restrições:** u e Δu duras; θ1 (curso do braço, vindo do homing) e |dθ| suaves, com folgas L1.
 
-No ESP32 o controlador roda em `float`, com `-O3` e da IRAM. Com a configuração padrão o passo leva em média
-~2,8 ms (máximo ~15 ms) dos 20 ms disponíveis. `furuta -bench` mede isso por etapa.
+No ESP32 o controlador roda em `float`, com `-O3` e da IRAM. Com a configuração padrão (Q 10,100,10,1, RΔ 750) o
+passo levou em média 9,7 ms (p99 16,9 ms, máximo 18,0 ms) dos 20 ms disponíveis na campanha de 14/12/2026, sem
+nenhum estouro. `furuta -bench` mede isso por etapa.
 
 ### Comparação com o acados (NLP não linear completo)
 
@@ -362,43 +364,62 @@ Para mexer na comunicação, só se edita o `main.cpp`. Para mexer no controle, 
 
 ## Resultados
 
-### Simulação do artigo CHRONOS (LPVS27), Seç. 4
+O artigo CHRONOS (LPVS27) foi fechado em 15/12/2026 com a simulação e a campanha real abaixo, as duas com os
+mesmos parâmetros do pêndulo (tabela em [Modelo do pêndulo](#modelo-do-pêndulo)) e a mesma sintonia:
+Q = diag(10, 100, 10, 1), RΔ = 750, impulso inicial 50 rad/s² por 300 ms.
+
+### Simulação do artigo, Seç. 4 (figs. 5 a 8)
 
 Refeita em 14/12/2026 no MATLAB R2026b (CHRONOS gerado pelo MATLAB Coder e executado como MEX, acados v0.6.0 com
-AVX2), com o modelo do artigo atual: β = J2 + m2 l2² e μ2 = 1,16e-4 no NMPC e na planta. O μ2 vem do ajuste do
-multisseno refeito com o β novo (J2 = 2,624e-5, μ2 = 1,162e-4, fit de 91,7 % na validação). Cada controlador roda
-num processo do MATLAB só dele (rodar todos juntos atrapalhava o tempo de cálculo). São 16 sementes de 15 s, num
-i5-13400F.
+AVX2), com β = J2 + m2 l2² e o mesmo μ2 no NMPC e na planta. N = 40, Ts = 20 ms, 16 sementes de 15 s, cada
+controlador num processo do MATLAB só dele (rodar todos juntos atrapalhava o tempo de cálculo), num i5-13400F.
 
 | | Equilibram | Subida [s] mediana (mín–máx) | t̄c / p99 / máx [ms] |
 |---|---|---|---|
-| CHRONOS frozen | 1/16 | 1,50 | 1,28 / 1,94 / 2,86 |
-| CHRONOS warm-start | 16/16 | 0,70 (0,66–1,22) | 0,22 / 1,67 / 2,23 |
-| CHRONOS Taylor | 16/16 | 2,50 (0,96–6,68) | 0,38 / 1,65 / 3,33 |
-| CHRONOS iterativo | 16/16 | 0,62 (0,62–0,64) | 0,34 / 6,28 / 8,24 |
-| acados RTI | 16/16 | 0,90 (0,90–0,90) | 0,55 / 0,93 / 2,28 |
-| acados SQP5 | 16/16 | 0,76 (0,76–0,76) | 2,41 / 3,71 / 6,16 |
+| CHRONOS frozen | 5/16 | 6,12 (2,90–9,00) | 1,16 / 1,93 / 5,95 |
+| CHRONOS warm-start | 16/16 | 0,66 (0,64–0,68) | 0,20 / 1,56 / 1,99 |
+| CHRONOS Taylor | 16/16 | 2,06 (0,68–7,20) | 0,35 / 1,58 / 5,38 |
+| CHRONOS iterativo | 16/16 | 0,64 (0,64–0,64) | 0,29 / 5,42 / 7,08 |
+| acados RTI | 16/16 | 0,92 (0,92–0,92) | 0,52 / 1,15 / 2,99 |
+| acados SQP5 | 16/16 | 0,74 (0,74–0,74) | 2,45 / 5,11 / 6,86 |
 
-Nenhuma amostra passou de Ts = 20 ms. Tabela completa, o que muda no artigo e como refazer:
+Nenhuma amostra passou de Ts. Tabela completa, versões anteriores e como refazer:
 [artigo_figuras/SIMULACAO_MATLAB.md](artigo_figuras/SIMULACAO_MATLAB.md). Dados brutos em
-[artigo_figuras/dados/brutos_simulacao/](artigo_figuras/dados/brutos_simulacao/) e figs. 5 a 8 em
-[artigo_figuras/out/](artigo_figuras/out/).
+[artigo_figuras/dados/brutos_simulacao/](artigo_figuras/dados/brutos_simulacao/).
 
 ![Simulação: CHRONOS x acados](artigo_figuras/out/sim_chronos_acados_states.png)
 
-### Ensaios reais e figuras
+### Campanha real, Seç. 5 (figs. 9 e 10)
 
-- Figuras e dados do artigo: [artigo_figuras/](artigo_figuras/) (ver o `LEIAME.md`).
-- Ensaios reais de 11/12/2026 (modelo do `furuta -excita`, β = I2 + m2 l2²): [ensaio_real/resultados/](ensaio_real/resultados/)
-  (`2026-12-11_*`). Com o modelo novo, 95% e 97% do tempo no topo, sem quedas.
+14/12/2026, 10 rodadas de 15 s por braço, com degrau de 45° em θ1 na metade
+([ensaios/campanha/2026-12-14/](ensaios/campanha/2026-12-14/); 3 ensaios descartados em `excluidos/`, com o motivo).
+O ESP32 roda N6 com passo variável (0,8 s); no PC, o CHRONOS N40 usa `mpc.max_iter = 100`, como na simulação.
+
+| | Equilibram | Subida [s] mediana (mín–máx) | No topo | RMS θ2 | t̄c / p99 / máx [ms] |
+|---|---|---|---|---|---|
+| CHRONOS ESP32, N6 | 10/10 | 0,80 (0,68–3,64) | 100 % | 0,73° | 9,67 / 16,9 / 18,0 |
+| CHRONOS PC, N6 | 10/10 | 0,71 (0,68–1,74) | 100 % | 0,93° | 0,41 / 1,3 / 2,0 |
+| CHRONOS PC, N40 | 10/10 | 0,68 (0,66–0,70) | 100 % | 0,77° | 4,25 / 11,3 / 15,6 |
+| acados RTI PC, N40 | 10/10 | 1,97 (1,88–2,26) | 94 % | 1,66° | 3,02 / 6,9 / 21,1 |
+
+`ensaio_real/campanha/resumo_campanha.py` refaz a tabela. A bancada de tempo do ESP32 está em
+`ensaios/campanha/bench_2026-12-14.txt` e o multisseno da fig. 4 (fit de 95 %) em
+`ensaios/campanha/validation_2026-12-14/`. Os scripts da campanha (`run_campaign.py`, `run_validation.py`,
+`bench_esp32.py`) estão em [ensaio_real/campanha/](ensaio_real/campanha/).
+
+![Tempo de cálculo na campanha real](artigo_figuras/out/exp_timing.png)
+
+### Figuras e outros ensaios
+
+- Figuras e dados do artigo (figs. 4 a 10, PDFs que vão para o Overleaf): [artigo_figuras/](artigo_figuras/) (ver o
+  `LEIAME.md`).
+- Ensaios reais de 11/12/2026 (modelo do `furuta -excita`): [ensaio_real/resultados/](ensaio_real/resultados/)
+  (`2026-12-11_*`).
 
 ## Pendências
 
-1. Ensaios reais na bancada com o modelo do artigo atual (β novo, μ2 do multisseno); o `furuta.ini` entra no
-   firmware na compilação, então é preciso gravar a ESP32 de novo antes dos ensaios embarcados.
-2. Levar a simulação nova ao artigo: tabelas 2 e 3, figs. 5 a 8, texto da Seç. 4, a frase do hardware e os
-   valores do ajuste na Seç. 3.3. A fig. 4 ainda é a do ajuste antigo. Lista em [CHECKLIST_ARTIGO.md](CHECKLIST_ARTIGO.md).
-3. Mesmo tratamento das restrições `a_max`/`tau_max` nos dois solvers (duras no CHRONOS em C, suaves no acados).
+1. Mesmo tratamento das restrições `a_max`/`tau_max` nos dois solvers (duras no CHRONOS em C, suaves no acados).
+2. Os pinos do ESP32-S3 em `config.h` ainda são provisórios.
 
 ## Armadilhas já conhecidas
 
