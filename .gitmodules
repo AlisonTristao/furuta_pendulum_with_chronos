@@ -1,7 +1,7 @@
 [submodule "firmware/extern/BTPDevice"]
 	path = firmware/extern/BTPDevice
 	url = https://github.com/AlisonTristao/BTPDevice.git
-	branch = feature/app-class
+	branch = main
 [submodule "firmware/extern/BTP"]
 	path = firmware/extern/BTP
 	url = https://github.com/AlisonTristao/BTP.git
