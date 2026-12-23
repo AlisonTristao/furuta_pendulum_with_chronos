@@ -4,4 +4,4 @@
 [submodule "firmware/components/TraceKit"]
 	path = firmware/components/TraceKit
 	url = https://github.com/AlisonTristao/TraceKit.git
-	branch = feature/traceview-integration
+	branch = main
